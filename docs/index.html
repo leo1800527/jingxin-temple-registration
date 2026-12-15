@@ -176,7 +176,7 @@ button.alt{background:var(--card)}
 </section>
 
 <section class="card" id="closed" hidden><h2>尚未開放報名</h2><p>116 年度報名尚未正式開放，請勿先行匯款。</p></section>
-<section class="card" id="done" hidden tabindex="-1"><h2>🎉 報名資料已送出</h2><p>您的報名編號</p><p class="serif" style="font-size:28px;color:var(--red)" id="doneId"></p><dl id="doneInfo"></dl><div class="note" id="doneNote"></div><button type="button" id="again">再幫一位親友報名</button></section>
+<section class="card" id="done" hidden tabindex="-1"><h2>🎉 報名資料已送出</h2><dl id="doneInfo"></dl><div class="note" id="doneNote"></div><button type="button" id="again">再幫一位親友報名</button></section>
 
 <div id="err" role="alert" hidden></div>
 <div class="btns" id="btns"><button type="button" class="alt" id="prev">上一步</button><button type="submit" id="next">下一步</button></div>
@@ -398,9 +398,8 @@ function send(){
   if(!r.ok){error(r.error);refresh();return}
   steps.forEach(function(s){s.hidden=true});
   $('btns').hidden=true;$('bars').innerHTML='';$('stepName').textContent='';
-  $('doneId').textContent=r.id;
   $('doneInfo').innerHTML=dl([['姓名',r.name],['報名項目',r.items],['應付金額',money(r.total)],['送出時間',r.time]]);
-  $('doneNote').textContent=(r.test?'這是測試資料，請勿匯款。\n':'')+'匯款尚待人工確認，本頁不代表付款已確認。請截圖保存報名編號。';
+  $('doneNote').textContent=(r.test?'這是測試資料，請勿匯款。\n':'')+'匯款尚待人工確認，本頁不代表付款已確認。請截圖保存此頁。';
   $('done').hidden=false;$('done').focus();window.scrollTo(0,0);
  }).withFailureHandler(function(){
   busy(false);error('送出失敗，您填寫的資料仍保留著，請檢查網路後再按一次「送出報名」。');
