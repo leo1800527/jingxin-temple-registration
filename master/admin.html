@@ -36,9 +36,9 @@ function login(msg){
 }
 function start(j){me=j;try{sessionStorage.setItem('jxc',code)}catch(e){}document.getElementById('who').innerHTML=h(j.name)+'（'+h(j.role)+'）　<a href="#" id="lo" style="color:#f6e3a8">登出</a>';
   document.getElementById('lo').onclick=function(e){e.preventDefault();try{sessionStorage.removeItem('jxc')}catch(x){}location.reload()};show()}
-function tabs(){var T=[['dash','📊 總覽'],['regs','📋 報名與付款']];if(can('admin'))T.push(['cer','⚙️ 法會設定'],['home','🏠 首頁內容']);
+function tabs(){var T=[['dash','📊 總覽'],['regs','📋 報名與付款']];if(can('doc'))T.push(['doc','📜 書文']);if(can('admin'))T.push(['cer','⚙️ 法會設定'],['home','🏠 首頁內容']);
   return '<div class="bar tabs">'+T.map(function(t){return '<button data-t="'+t[0]+'" class="'+(tab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')+'</div>'}
-function show(){app.innerHTML=tabs()+'<div id="body">載入中…</div>';app.querySelectorAll('[data-t]').forEach(function(b){b.onclick=function(){tab=b.dataset.t;show()}});({dash:dash,regs:regs,cer:cer,home:home})[tab]()}
+function show(){app.innerHTML=tabs()+'<div id="body">載入中…</div>';app.querySelectorAll('[data-t]').forEach(function(b){b.onclick=function(){tab=b.dataset.t;show()}});({dash:dash,regs:regs,doc:doc,cer:cer,home:home})[tab]()}
 function dash(){call({fn:'admin_dashboard'}).then(function(j){var d=j.d,B=document.getElementById('body');
   B.innerHTML='<div class="grid"><div class="kpi">今日新增報名<b>'+d.today+'</b></div><div class="kpi">待確認付款<b>'+d.pending+'</b></div><div class="kpi">今日收款<b>'+money(d.todayPaid)+'</b></div></div>'
   +'<div class="card"><b>各法會統計</b><table><tr><th>法會</th><th>報名數</th><th>應收</th><th>已收</th></tr>'+d.per.map(function(p){return '<tr><td>'+h(p.name)+'</td><td>'+p.n+'</td><td>'+money(p.due)+'</td><td>'+money(p.got)+'</td></tr>'}).join('')+'</table></div>'
@@ -78,9 +78,37 @@ function csv(L){var qq=function(v){v=String(v==null?'':v);if(/^[=+\-@]/.test(v))
   var rows=[['報名編號','家庭編號','時間','付款狀態','報名狀態','聯絡人','電話','地址','項目','應繳','已收','匯款人','末5碼','備註']];
   L.forEach(function(r){rows.push([r.no,r.fid,r.t,r.pst,r.st,r.name,r.phone,r.addr,r.lines.map(function(l){return l.name+'×'+l.n+'：'+Object.keys(l.c).map(function(k){return l.c[k]}).filter(Boolean).join('/')}).join(' | '),r.due,r.got,r.payer,r.last5,r.memo])});
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+rows.map(function(r){return r.map(qq).join(',')}).join('\n')],{type:'text/csv'}));a.download='報名名單.csv';a.click()}
+function save64(j){var bin=atob(j.b64),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([u],{type:j.mime||'application/octet-stream'}));a.download=j.name;a.click()}
+var DS={cid:'',item:'',all:false,tid:''};
+function doc(){Promise.all([call({fn:'admin_doc_tpl'}),call({fn:'admin_list',cid:'__none__'})]).then(function(r){var T=r[0],cs=r[1].ceremonies,B=document.getElementById('body');
+  if(!T.ok){B.innerHTML='<div class="err">'+h(T.msg)+'</div>';return}
+  if(!DS.cid&&cs.length)DS.cid=cs[0].id;if(!DS.tid&&T.tpls.length)DS.tid=T.tpls[0].id;
+  var its=T.items.filter(function(i){return i.cid===DS.cid});
+  B.innerHTML='<div class="card"><b>產生書文</b><div class="bar"><select id="dc">'+cs.map(function(c){return '<option value="'+h(c.id)+'"'+(c.id===DS.cid?' selected':'')+'>'+h(c.name)+'</option>'}).join('')+'</select>'
+   +'<select id="di"><option value="">全部項目</option>'+its.map(function(i){return '<option value="'+h(i.id)+'"'+(i.id===DS.item?' selected':'')+'>'+h(i.name)+'</option>'}).join('')+'</select>'
+   +'<select id="dt">'+T.tpls.filter(function(t){return t.on!=='否'}).map(function(t){return '<option value="'+h(t.id)+'"'+(t.id===DS.tid?' selected':'')+'>'+h(t.name)+'</option>'}).join('')+'</select>'
+   +'<label><input type="checkbox" id="da"'+(DS.all?' checked':'')+'> 含未付款</label><button id="dl">載入名單</button></div><div id="dr" class="m">按「載入名單」</div></div>'
+   +'<div class="card"><b>書文模板</b><div class="m">用 {{姓名}} {{地址}} {{出生年月日}} {{時辰}} {{家庭編號}} {{法會名稱}} {{斗位名稱}} {{項目名稱}} {{陽上}} {{姓氏}} {{年度}} {{報名編號}} {{聯絡人}} {{電話}} {{日期}} 當變數；每一筆資料印一頁。</div>'
+   +T.tpls.map(function(t){return '<div class="card" data-id="'+h(t.id)+'"><input class="tn" value="'+h(t.name)+'" style="width:100%"><br><textarea class="tc" rows="7" style="width:100%">'+h(t.content)+'</textarea><div class="bar"><input class="ti" placeholder="限定項目ID（逗號分隔，空白＝全部）" value="'+h(t.items)+'"><label><input type="checkbox" class="to"'+(t.on!=='否'?' checked':'')+'> 啟用</label><button class="sv">儲存</button></div></div>'}).join('')
+   +'<button class="g" id="nt">＋ 新增模板</button></div>';
+  var rd=function(){DS.cid=document.getElementById('dc').value;DS.item=document.getElementById('di').value;DS.tid=document.getElementById('dt').value;DS.all=document.getElementById('da').checked};
+  document.getElementById('dc').onchange=function(){rd();DS.item='';doc()};
+  document.getElementById('dl').onclick=function(){rd();var R=document.getElementById('dr');R.textContent='載入中…';
+    call({fn:'admin_doc_list',cid:DS.cid,item:DS.item,all:DS.all}).then(function(j){if(!j.ok){R.innerHTML='<div class="err">'+h(j.msg)+'</div>';return}
+      R.innerHTML='<div class="bar"><label><input type="checkbox" id="ca" checked> 全選</label><b id="cn"></b><button id="gp">⬇️ PDF</button><button class="g" id="gw">⬇️ Word</button></div><table>'+j.recs.map(function(x,i){return '<tr><td><input type="checkbox" class="ck" data-k="'+h(x.key)+'" checked></td><td>'+h(x.vars['項目名稱'])+'</td><td>'+h(x.vars['姓名']||x.vars['姓氏'])+'</td><td class="m">'+h(x.vars['出生年月日'])+' '+h(x.vars['時辰'])+'</td><td class="m">'+h(x.vars['聯絡人'])+'</td><td><span class="st '+(PC[x.pst]||'')+'">'+h(x.pst)+'</span></td></tr>'}).join('')+'</table>'+(j.recs.length?'':'<div class="m">沒有符合的資料（預設只列已付款）</div>');
+      var cnt=function(){document.getElementById('cn').textContent='已選 '+R.querySelectorAll('.ck:checked').length+' / '+j.recs.length+' 筆'};cnt();
+      R.querySelectorAll('.ck').forEach(function(c){c.onchange=cnt});document.getElementById('ca').onchange=function(){var v=this.checked;R.querySelectorAll('.ck').forEach(function(c){c.checked=v});cnt()};
+      var gen=function(fmt){var ks=[].map.call(R.querySelectorAll('.ck:checked'),function(c){return c.dataset.k});if(!ks.length){alert('請至少選一筆');return}
+        call({fn:'admin_doc_gen',tid:DS.tid,keys:ks,cid:DS.cid,all:true,fmt:fmt}).then(function(g){if(!g.ok){alert(g.msg);return}save64(g)}).catch(function(){alert('產生失敗，請減少筆數')})};
+      document.getElementById('gp').onclick=function(){gen('pdf')};document.getElementById('gw').onclick=function(){gen('doc')};
+    })};
+  B.querySelectorAll('[data-id]').forEach(function(el){el.querySelector('.sv').onclick=function(){call({fn:'admin_doc_tpl_save',id:el.dataset.id,name:el.querySelector('.tn').value,content:el.querySelector('.tc').value,items:el.querySelector('.ti').value,on:el.querySelector('.to').checked}).then(function(x){alert(x.ok?'已儲存':x.msg)})}});
+  document.getElementById('nt').onclick=function(){var n=prompt('新模板名稱');if(!n)return;call({fn:'admin_doc_tpl_save',name:n,content:'{{法會名稱}}\n{{姓名}}',on:true}).then(function(){doc()})};
+})}
 function cer(){call({fn:'admin_list',cid:'__none__'}).then(function(j){var B=document.getElementById('body');
   B.innerHTML=j.ceremonies.map(function(c){return '<div class="card" data-c="'+h(c.id)+'"><b>'+h(c.name)+'</b><div class="bar"><label>開放報名 <select class="open"><option'+(c.open==='是'?' selected':'')+'>是</option><option'+(c.open!=='是'?' selected':'')+'>否</option></select></label></div>'
    +'<div class="bar"><input class="start" placeholder="開始日 2027/05/01" value="'+h(c.start)+'"><input class="end" placeholder="結束日 2027/07/10" value="'+h(c.end)+'"></div><div class="bar"><input class="date" placeholder="法會日期" value="'+h(c.date)+'"><input class="period" placeholder="報名期間（顯示用）" value="'+h(c.period)+'"><input class="contact" placeholder="聯絡電話" value="'+h(c.contact)+'"></div><button class="save">儲存</button> <span class="m">價格與名額請在試算表「項目」分頁修改。開放時間：「開放」為是，且在開始日～結束日之間。</span></div>'}).join('');
+  B.innerHTML+='<div class="card"><b>📑 報表同步</b><div class="m">各法會報名資料會整理到試算表的「報表_法會名稱」分頁（也可設定每 10 分鐘自動同步）。</div><button id="sync">立即同步</button></div>';document.getElementById('sync').onclick=function(){call({fn:'admin_sync'}).then(function(x){alert(x.ok?'已同步':x.msg)})};
   B.querySelectorAll('[data-c]').forEach(function(el){el.querySelector('.save').onclick=function(){var v=function(c){return el.querySelector('.'+c).value};call({fn:'admin_ceremony',cid:el.dataset.c,set:{open:v('open'),start:v('start'),end:v('end'),date:v('date'),period:v('period'),contact:v('contact')}}).then(function(j){alert(j.ok?'已儲存':j.msg)})}})})}
 function home(){call({fn:'admin_home_get'}).then(function(j){var B=document.getElementById('body');
   B.innerHTML='<div class="m">內容空白的區塊不會顯示在首頁。</div>'+j.rows.map(function(r){return '<div class="card" data-k="'+h(r.k)+'"><b>'+h(r.k)+'</b><br><textarea rows="3" style="width:100%">'+h(r.v)+'</textarea><button class="save">儲存</button></div>'}).join('');

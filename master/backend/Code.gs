@@ -1,5 +1,5 @@
 var SS_ID='1YcuqW8K94TZG1uL5_PmxMCPvcivsN0DcXhpwZBRjJyU';
-var TAB={C:'法會',I:'項目',F:'家庭',M:'成員',R:'報名',RI:'報名項目',P:'付款',RC:'收據',U:'後台帳號',H:'首頁內容',L:'系統記錄',S:'設定'};
+var TAB={C:'法會',I:'項目',F:'家庭',M:'成員',R:'報名',RI:'報名項目',P:'付款',RC:'收據',U:'後台帳號',H:'首頁內容',L:'系統記錄',S:'設定',D:'書文模板'};
 var HEAD={
  C:['法會ID','名稱','年度','開放','法會日期','報名期間','聯絡電話','說明','開始日','結束日'],
  I:['法會ID','項目ID','名稱','單價','單位','名額','說明','欄位','線下','分組'],
@@ -12,7 +12,8 @@ var HEAD={
  U:['姓名','登入碼','角色','啟用'],
  H:['區塊','內容'],
  L:['時間','人員','動作','內容'],
- S:['項目','值']};
+ S:['項目','值'],
+ D:['模板ID','名稱','適用項目','內容','啟用']};
 var TEXTCOL={F:[3],R:[6],P:[5],M:[],C:[7]};
 var ROLES=['超級管理員','櫃台','會計','書文組','工作人員'];
 var PAYST=['待確認','已付款','金額不符','需人工聯絡','已開立收據'];
@@ -80,13 +81,14 @@ function submit_(d){
     var rno='M'+tz_(now_(),'yyMMddHHmmss')+Math.floor(Math.random()*900+100),p=d.pay||{};
     sh_('R').appendRow([rno,String(C['年度']),C['法會ID'],fid,name,"'"+phone,addr,'有效','待確認',total,don,0,now_(),tok,'']);
     lines.forEach(function(l,i){sh_('RI').appendRow([rno,i+1,l.it['項目ID'],l.it['名稱'],l.n,l.price,l.n*l.price,JSON.stringify(l.o)])});
+    lines.forEach(function(l){var o=l.o;if(o.name&&o.cal&&o.y){var ex=rows_('M').some(function(m){return m['家庭編號']===fid&&m['姓名']===o.name&&String(m['民國年'])===String(o.y)&&String(m['月'])===String(o.m)&&String(m['日'])===String(o.d)});if(!ex)sh_('M').appendRow(['M'+pad_(seq_('M','M','成員編號'),6),fid,o.name,'',o.cal,o.y,o.m,o.d,'',o.time||'',o.addr||addr])}});
     sh_('P').appendRow(['P'+rno.slice(1),rno,safe_(p.payer,40),safe_(p.date,30),"'"+safe_(p.last5,10),safe_(p.memo),'','待確認','','']);
     log_('信眾','報名',rno+' '+fid);
     return {ok:true,total:total+don};
   }finally{lock.releaseLock()}
 }
 function role_(r){return r==='管理員'?'超級管理員':r}
-var CAN={view:ROLES,pay:['超級管理員','會計','櫃台'],receipt:['超級管理員','會計'],cancel:['超級管理員'],admin:['超級管理員'],exp:['超級管理員','會計','書文組','櫃台']};
+var CAN={view:ROLES,pay:['超級管理員','會計','櫃台'],receipt:['超級管理員','會計'],cancel:['超級管理員'],admin:['超級管理員'],exp:['超級管理員','會計','書文組','櫃台'],doc:['超級管理員','書文組']};
 function admin_(d){
   var who=rows_('U').filter(function(a){return a['啟用']==='是'&&String(a['登入碼'])!==''&&String(a['登入碼'])===String(d.code)})[0];
   if(!who)return {ok:false,msg:'登入碼錯誤',auth:false};
@@ -95,6 +97,48 @@ function admin_(d){
 }
 function can_(w,k){return CAN[k].indexOf(w.role)>=0}
 function lines_(rno,map){return (map[rno]||[]).map(function(x){var c={};try{c=JSON.parse(x['內容'])}catch(e){}return {id:x['項目ID'],name:x['項目名稱'],n:x['數量'],price:x['單價'],sub:x['小計'],c:c}})}
+
+function esc_(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function docVars_(rec,ctx){
+  var b=rec.cal?(rec.cal+' 民國'+(rec.y||'')+'年'+(rec.m||'')+'月'+(rec.d||'')+'日'):(rec.birth||'');
+  return {'姓名':rec.name||rec.who||'','姓氏':rec.surname||'','陽上':rec.yangshang||'','地址':rec.addr||ctx.addr||'','出生年月日':b,'時辰':rec.time||'','舊名':rec.old||'',
+    '家庭編號':ctx.fid,'法會名稱':ctx.cname,'斗位名稱':ctx.item,'項目名稱':ctx.item,'年度':ctx.year,'報名編號':ctx.no,'聯絡人':ctx.contact,'電話':ctx.phone,'日期':tz_(now_(),'yyyy/MM/dd')};
+}
+function docRecs_(d){
+  var R={},C={};rows_('R').forEach(function(r){R[r['報名編號']]=r});rows_('C').forEach(function(c){C[c['法會ID']]=c});
+  var want=d.keys?d.keys.reduce(function(o,k){o[k]=1;return o},{}):null,okp=d.all?null:['已付款','已開立收據'],out=[];
+  rows_('RI').forEach(function(x){var r=R[x['報名編號']];if(!r||r['報名狀態']!=='有效')return;
+    if(d.cid&&r['法會ID']!==d.cid)return;if(d.item&&x['項目ID']!==d.item)return;if(okp&&okp.indexOf(r['付款狀態'])<0)return;
+    var key=x['報名編號']+'|'+x['序號'];if(want&&!want[key])return;
+    var rec={};try{rec=JSON.parse(x['內容'])}catch(e){}
+    var n=Number(x['數量'])||1,tables=rec.tables!==undefined;
+    out.push({key:key,no:x['報名編號'],itemId:x['項目ID'],cid:r['法會ID'],pst:r['付款狀態'],
+      vars:docVars_(rec,{addr:r['地址'],fid:r['家庭編號'],cname:(C[r['法會ID']]||{})['名稱']||'',item:x['項目名稱'],year:r['年度'],no:r['報名編號'],contact:r['聯絡人'],phone:String(r['電話'])})});
+  });
+  return out.slice(0,1000);
+}
+function docRender_(tpl,recs,word){
+  var pages=recs.map(function(r){var t=esc_(tpl['內容']).replace(/\{\{([^}]+)\}\}/g,function(m,k){return esc_(r.vars[k.trim()]||'')}).replace(/\n/g,'<br>');
+    return '<div style="page-break-after:always;padding:60px 50px;font-family:serif;font-size:22px;line-height:2;text-align:center">'+t+'</div>'}).join('');
+  return '<html><head><meta charset="utf-8"></head><body>'+pages+'</body></html>';
+}
+function syncReports(){
+  var s=SpreadsheetApp.openById(SS_ID),R={};rows_('R').forEach(function(r){R[r['報名編號']]=r});
+  rows_('C').forEach(function(c){
+    var name='報表_'+String(c['名稱']).slice(0,40),sh=s.getSheetByName(name)||s.insertSheet(name),keys={},rows=[];
+    rows_('RI').forEach(function(x){var r=R[x['報名編號']];if(!r||r['法會ID']!==c['法會ID']||r['報名狀態']!=='有效')return;
+      var rec={};try{rec=JSON.parse(x['內容'])}catch(e){}keys[Object.keys(rec).join()]=1;
+      rows.push([x['報名編號'],r['家庭編號'],r['聯絡人'],"'"+r['電話'],r['付款狀態'],x['項目名稱'],x['數量'],x['小計'],Object.keys(rec).map(function(k){return rec[k]}).filter(String).join(' / ')])});
+    var head=['報名編號','家庭編號','聯絡人','電話','付款狀態','項目','數量','小計','內容'];
+    sh.clear();sh.getRange(1,1,1,head.length).setValues([head]).setFontWeight('bold').setBackground('#f3e6c0');sh.setFrozenRows(1);
+    if(rows.length)sh.getRange(2,1,rows.length,head.length).setValues(rows);
+    sh.getRange(1,11).setValue('最後同步：'+tz_(now_(),'yyyy/MM/dd HH:mm'));
+  });
+}
+function installTrigger(){
+  ScriptApp.getProjectTriggers().forEach(function(t){if(t.getHandlerFunction()==='syncReports')ScriptApp.deleteTrigger(t)});
+  ScriptApp.newTrigger('syncReports').timeBased().everyMinutes(10).create();
+}
 function adminDo_(w,d){
   var f=d.fn;
   if(f==='admin_login')return {ok:true,name:w.name,role:w.role,perms:Object.keys(CAN).filter(function(k){return can_(w,k)})};
@@ -166,6 +210,19 @@ function adminDo_(w,d){
     var pdf=Utilities.newBlob(html,'text/html','r.html').getAs('application/pdf');
     return {ok:true,name:rc['收據編號']+'.pdf',b64:Utilities.base64Encode(pdf.getBytes())};
   }
+  if(f==='admin_sync'){if(!can_(w,'admin'))return {ok:false,msg:'需要超級管理員'};syncReports();log_(w.name,'同步報表','');return {ok:true}}
+  if(f==='admin_doc_tpl'){if(!can_(w,'doc'))return {ok:false,msg:'沒有權限'};
+    return {ok:true,tpls:rows_('D').map(function(t){return {id:t['模板ID'],name:t['名稱'],items:t['適用項目'],content:t['內容'],on:t['啟用']}}),items:rows_('I').filter(function(i){return i['線下']!=='是'}).map(function(i){return {cid:i['法會ID'],id:i['項目ID'],name:i['名稱']}})}}
+  if(f==='admin_doc_tpl_save'){if(!can_(w,'doc'))return {ok:false,msg:'沒有權限'};
+    var id=String(d.id||'').replace(/[^A-Za-z0-9_]/g,'').slice(0,30)||('T'+Date.now()),ex=rows_('D').filter(function(t){return t['模板ID']===id})[0],row=[id,safe_(d.name,60),safe_(d.items,200),safe_(d.content,3000),d.on===false?'否':'是'];
+    if(ex)sh_('D').getRange(ex._row,1,1,5).setValues([row]);else sh_('D').appendRow(row);log_(w.name,'書文模板',id);return {ok:true,id:id}}
+  if(f==='admin_doc_list'){if(!can_(w,'doc'))return {ok:false,msg:'沒有權限'};return {ok:true,recs:docRecs_(d)}}
+  if(f==='admin_doc_gen'){if(!can_(w,'doc'))return {ok:false,msg:'沒有權限'};
+    var tpl=rows_('D').filter(function(t){return t['模板ID']===d.tid})[0];if(!tpl)return {ok:false,msg:'找不到模板'};
+    var recs=docRecs_(d);if(!recs.length)return {ok:false,msg:'沒有符合的資料'};if(recs.length>300)return {ok:false,msg:'一次最多 300 筆，請縮小範圍'};
+    var html=docRender_(tpl,recs),nm='書文_'+tpl['名稱']+'_'+tz_(now_(),'MMdd_HHmm');log_(w.name,'產生書文',tpl['模板ID']+' ×'+recs.length+' '+(d.fmt||'pdf'));
+    if(d.fmt==='doc')return {ok:true,n:recs.length,name:nm+'.doc',b64:Utilities.base64Encode(Utilities.newBlob(html,'application/msword').getBytes()),mime:'application/msword'};
+    return {ok:true,n:recs.length,name:nm+'.pdf',b64:Utilities.base64Encode(Utilities.newBlob(html,'text/html','b.html').getAs('application/pdf').getBytes()),mime:'application/pdf'}}
   if(f==='admin_ceremony'){
     if(!can_(w,'admin'))return {ok:false,msg:'需要超級管理員'};
     var c=rows_('C').filter(function(x){return x['法會ID']===d.cid})[0];if(!c)return {ok:false,msg:'找不到'};
@@ -200,6 +257,9 @@ function setupSheets(){
      ['特殊斗',[['玉皇三公主斗首',''],['玉皇三公主副斗首',''],['福祿貴人斗',''],['魁星斗','']]]].forEach(function(g,gi){
       g[1].forEach(function(x,i){sh_('I').appendRow(['lidou','ld'+gi+'_'+i,x[0],'','位',x[1],'',F,'否',g[0]])})});
   }
+  var D=s.getSheetByName(TAB.D);if(D.getLastRow()<2){
+    D.appendRow(['std','通用名單書文（範本，請依實際格式修改）','','{{法會名稱}}\n\n{{斗位名稱}}\n\n信眾：{{姓名}}\n生辰：{{出生年月日}}　{{時辰}}\n地址：{{地址}}\n\n家庭編號：{{家庭編號}}','是']);
+    D.appendRow(['pudu','普渡名單書文（範本，請依實際格式修改）','','{{法會名稱}}\n\n{{項目名稱}}\n\n{{姓氏}}\n{{姓名}}\n{{陽上}}\n地址：{{地址}}','是']);}
   var C=s.getSheetByName(TAB.C);if(C.getRange(1,9).getValue()!=='開始日')C.getRange(1,9,1,2).setValues([['開始日','結束日']]);
 }
 function selfTest(){
@@ -217,6 +277,11 @@ function selfTest(){
   var pdf=adminDo_(w,{fn:'admin_receipt_pdf',rno:rc.rno});out.push('pdf ok='+pdf.ok+' len='+(pdf.b64||'').length);
   out.push('dash '+JSON.stringify(adminDo_(w,{fn:'admin_dashboard'}).d.per));
   out.push('fam '+JSON.stringify(adminDo_(w,{fn:'admin_family',fid:reg.fid}).regs.length));
+  var dl=adminDo_(w,{fn:'admin_doc_list',cid:'pudu'});out.push('doclist n='+dl.recs.length+' '+JSON.stringify(dl.recs[0]&&dl.recs[0].vars));
+  var g1=adminDo_(w,{fn:'admin_doc_gen',tid:'pudu',cid:'pudu',fmt:'pdf'});out.push('docpdf ok='+g1.ok+' len='+(g1.b64||'').length+(g1.msg||''));
+  var g2=adminDo_(w,{fn:'admin_doc_gen',tid:'std',cid:'pudu',fmt:'doc'});out.push('docword ok='+g2.ok+' '+(g2.name||g2.msg));
+  out.push('role-no-doc '+JSON.stringify(adminDo_({name:'櫃',role:'櫃台'},{fn:'admin_doc_list'})));
+  syncReports();out.push('sync sheets='+SpreadsheetApp.openById(SS_ID).getSheets().filter(function(x){return x.getName().indexOf('報表_')===0}).map(function(x){return x.getName()+':'+x.getLastRow()}).join(','));
   // cleanup
   ['RC','P','RI','R','F'].forEach(function(k){var sh=sh_(k),v=sh.getDataRange().getValues();for(var i=v.length-1;i>=1;i--){var row=v[i].join('|');if(row.indexOf(reg.no)>=0||row.indexOf('0911222333')>=0||row.indexOf(reg.fid)>=0)sh.deleteRow(i+1)}});
   out.push('cleanup done');
