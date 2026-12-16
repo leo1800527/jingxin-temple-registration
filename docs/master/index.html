@@ -1,0 +1,125 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>境心殿無極道院・信眾報名</title>
+<style>
+:root{--r:#8c2a1f;--g:#b8893a;--bg:#fbf5e8;--ink:#3b3128}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Serif TC","PingFang TC",serif}
+header{background:var(--r);color:#f6e3a8;text-align:center;padding:22px 12px;border-bottom:4px solid var(--g)}
+header h1{margin:0;font-size:22px;letter-spacing:4px}header p{margin:4px 0 0;font-size:13px;opacity:.85}
+main{max-width:720px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid #e7d9b5;border-radius:12px;padding:16px;margin:12px 0;box-shadow:0 1px 4px #0001}
+.card h2{margin:0 0 4px;font-size:19px;color:var(--r)}.muted{color:#8a7a55;font-size:14px}
+button,.btn{background:var(--r);color:#fff;border:0;border-radius:8px;padding:10px 18px;font-size:16px;cursor:pointer;text-decoration:none;display:inline-block}
+button.ghost{background:#fff;color:var(--r);border:1px solid var(--r)}button:disabled{opacity:.4}
+label{display:block;margin:10px 0 2px;font-size:14px;color:#6b5a3a}
+input,textarea{width:100%;padding:9px;border:1px solid #d8c9a0;border-radius:8px;font:inherit;background:#fffdf7}
+.row{border:1px dashed #d8c9a0;border-radius:8px;padding:8px 12px;margin:10px 0;background:#fffaf0}
+.steps{display:flex;gap:4px;margin:8px 0}.steps i{flex:1;height:5px;border-radius:3px;background:#e7d9b5}.steps i.on{background:var(--r)}
+.total{font-size:20px;color:var(--r);text-align:right;font-weight:700}
+.bar{display:flex;justify-content:space-between;gap:8px;margin-top:14px}
+.notice{background:#fff3cd;border:1px solid #e6c96b;border-radius:8px;padding:8px 12px;font-size:14px}
+.hide{display:none}
+</style></head><body>
+<header><h1>境心殿無極道院</h1><p>信眾報名系統</p></header>
+<main id="app"></main>
+<script src="config.js"></script>
+<script>
+(function(){
+var T=window.TEMPLE,app=document.getElementById('app'),S={};
+function h(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function money(n){return '$'+Number(n).toLocaleString()}
+function home(){
+  var x='<div class="muted" style="text-align:center">請選擇要報名的法會</div>';
+  T.ceremonies.forEach(function(c){
+    x+='<div class="card"><h2>'+(c.icon||'🏮')+' '+h(c.name)+'</h2><div class="muted">'+h(c.sub)+'</div>'
+    +(c.date?'<div>法會日期：'+h(c.date)+'</div>':'')+(c.period?'<div>報名期間：'+h(c.period)+'</div>':'')
+    +'<p><button data-go="'+c.id+'">我要報名</button></p></div>';
+  });
+  T.comingSoon.forEach(function(c){
+    x+='<div class="card"><h2>'+(c.icon||'🏮')+' '+h(c.name)+'</h2>'+(c.url?'<p><a class="btn" href="'+h(c.url)+'">前往報名</a></p>':'<div class="muted">敬請期待</div>')+'</div>';
+  });
+  app.innerHTML=x;
+  app.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){start(b.dataset.go)}});
+}
+function start(id){
+  var c=T.ceremonies.filter(function(c){return c.id===id})[0];
+  S={c:c,step:0,basic:{},items:{},donation:0,pay:{}};
+  c.items.forEach(function(it){S.items[it.id]=[]});
+  render();
+}
+var online=function(c){return c.items.filter(function(i){return !i.offline})};
+function total(){var t=0;S.c.items.forEach(function(it){if(!it.offline)t+=it.price*count(it)});return t+(Number(S.donation)||0)}
+function filled(r){return Object.keys(r).some(function(k){return r[k]})}
+function count(it){var L=S.items[it.id].filter(filled);return it.fields.some(function(f){return f.k==='tables'})?L.reduce(function(a,r){return a+(Number(r.tables)||0)},0):L.length}
+function render(){
+  var c=S.c,its=online(c),n=its.length+3,st=S.step,x='<div class="steps">';
+  for(var i=0;i<n;i++)x+='<i class="'+(i<=st?'on':'')+'"></i>';x+='</div>';
+  if(!T.api)x+='<div class="notice">預覽版：目前不會送出任何資料。</div>';else if(!T.bank)x+='<div class="notice">測試階段：資料會送出到系統，但請勿匯款。</div>';
+  if(st===0){
+    x+='<div class="card"><h2>'+(c.icon||'🏮')+' '+h(c.name)+'・基本資料</h2>'
+    +fld('name','報名人姓名*')+fld('phone','聯絡電話*')+fld('addr','地址')+'</div>';
+  }else if(st<=its.length){
+    var it=its[st-1];x+='<div class="card"><h2>'+h(it.name)+' '+(it.price?money(it.price)+'／'+it.unit:'免費')+'</h2><div class="muted">'+h(it.desc)+'</div><div id="rows"></div><p><button class="ghost" id="add">＋ 新增一筆</button></p></div>';
+  }else if(st===its.length+1){
+    x+='<div class="card"><h2>匯款與隨喜</h2>'+(c.donation?'<label>'+h(c.donation.label)+'</label><input id="don" type="number" min="0" value="'+(S.donation||'')+'">':'')
+    +(T.bank?'<div class="notice" style="margin-top:8px">匯款帳號：'+h(T.bank.bank)+' '+h(T.bank.branch)+'<br><b>'+h(T.bank.acct)+'</b>　戶名：'+h(T.bank.name)+'<br>匯款後請填寫以下資料。</div>':'<div class="notice" style="margin-top:8px">匯款帳號尚未公布（測試階段，請勿匯款）。</div>')
+    +pf('payer','匯款人姓名*')+pf('amount','匯款金額')+pf('date','匯款日期*')+pf('last5','匯款帳號末5碼*')+pf('memo','備註')+'</div>'
+    +c.items.filter(function(i){return i.offline}).map(function(i){return '<div class="notice" style="margin-top:8px">'+h(i.name)+'：'+h(i.desc)+(c.contact?'電話 '+h(c.contact):'')+'</div>'}).join('');
+  }else{
+    x+='<div class="card"><h2>確認報名</h2>'+summary()+'</div>';
+  }
+  x+='<div class="total">合計 '+money(total())+'</div><div class="bar"><button class="ghost" id="prev"'+(st?'':' disabled')+'>上一步</button><button id="next">'+(st===n-1?(T.api?'送出報名':'完成預覽'):'下一步')+'</button></div>';
+  app.innerHTML=x;
+  var hm=document.createElement('p');hm.innerHTML='<a href="#" id="home" class="muted">← 回首頁</a>';app.appendChild(hm);
+  document.getElementById('home').onclick=function(e){e.preventDefault();home()};
+  if(st>0&&st<=its.length)rows(its[st-1]);
+  bind(its,n);
+}
+function fld(k,l){return '<label>'+l+'</label><input data-b="'+k+'" value="'+h(S.basic[k]||'')+'">'}
+function pf(k,l){return '<label>'+l+'</label><input data-p="'+k+'" value="'+h(S.pay[k]||'')+'">'}
+function rows(it){
+  var box=document.getElementById('rows'),list=S.items[it.id];if(!list.length)list.push({});
+  box.innerHTML=list.map(function(r,i){return '<div class="row"><b>報名 No.'+(i+1)+'</b>'+it.fields.map(function(f){return '<label>'+h(f.label)+'</label><input data-r="'+i+'" data-k="'+f.k+'" '+(f.type==='number'?'type="number" min="1" ':'')+'value="'+h(r[f.k]||'')+'">'}).join('')+(list.length>1?'<p><button class="ghost" data-del="'+i+'">刪除</button></p>':'')+'</div>'}).join('');
+  box.querySelectorAll('input').forEach(function(e){e.oninput=function(){list[e.dataset.r][e.dataset.k]=e.value;tot()}});
+  box.querySelectorAll('[data-del]').forEach(function(b){b.onclick=function(){list.splice(b.dataset.del,1);rows(it);tot()}});
+  document.getElementById('add').onclick=function(){list.push({});rows(it)};
+}
+function tot(){document.querySelector('.total').textContent='合計 '+money(total())}
+function bind(its,n){
+  app.querySelectorAll('[data-b]').forEach(function(e){e.oninput=function(){S.basic[e.dataset.b]=e.value}});
+  app.querySelectorAll('[data-p]').forEach(function(e){e.oninput=function(){S.pay[e.dataset.p]=e.value}});
+  var d=document.getElementById('don');if(d)d.oninput=function(){S.donation=d.value;tot()};
+  document.getElementById('prev').onclick=function(){S.step--;render()};
+  document.getElementById('next').onclick=function(){
+    var m=check(its);if(m){alert(m);return}
+    if(S.step===n-1){done();return}S.step++;render();scrollTo(0,0)};
+}
+function check(its){
+  if(S.step===0&&(!S.basic.name||!S.basic.phone))return '請填寫姓名與聯絡電話';
+  if(S.step>0&&S.step<=its.length){var it=its[S.step-1];
+    for(var r of S.items[it.id]){var any=Object.keys(r).some(function(k){return r[k]});if(!any)continue;
+      for(var f of it.fields)if(!f.opt&&!r[f.k])return '請填寫完整：'+f.label}}
+  if(T.bank&&S.step===its.length+1&&total()>0&&(!S.pay.payer||!S.pay.date||!S.pay.last5))return '請填寫匯款人、日期與帳號末5碼';
+  if(S.step===its.length+2&&total()===0&&!its.some(function(i){return S.items[i.id].some(function(r){return Object.keys(r).length})}))return '尚未選擇任何項目';
+}
+function summary(){
+  var x='<p>'+h(S.basic.name)+'　'+h(S.basic.phone)+'</p>';
+  online(S.c).forEach(function(it){var l=S.items[it.id].filter(function(r){return Object.keys(r).some(function(k){return r[k]})});
+    if(l.length)x+='<p><b>'+h(it.name)+'</b> × '+count(it)+'<br>'+l.map(function(r){return h(it.fields.map(function(f){return r[f.k]}).filter(Boolean).join('／'))}).join('<br>')+'</p>'});
+  if(S.donation)x+='<p>隨喜功德款 '+money(S.donation)+'</p>';return x;
+}
+function done(){
+  if(!T.api){app.innerHTML='<div class="card"><h2>預覽完成</h2><p>這是預覽版，資料沒有送出。</p></div>';return}
+  var btn=document.getElementById('next');btn.disabled=true;btn.textContent='送出中…';
+  if(!S.token)S.token='t'+Date.now()+Math.random().toString(36).slice(2,8);
+  var d={cid:S.c.id,basic:S.basic,donation:S.donation,pay:S.pay,token:S.token,items:online(S.c).map(function(it){return{id:it.id,recs:S.items[it.id].filter(filled)}})};
+  fetch(T.api,{method:'POST',body:JSON.stringify({fn:'submit',d:d}),credentials:'omit'}).then(function(r){return r.json()}).then(function(j){
+    if(j.ok){app.innerHTML='<div class="card"><h2>🙏 報名完成</h2><p>感謝您的報名。'+(T.bank?'我們收到匯款後會確認。':'')+'</p><p class="muted">請截圖保存此頁。</p><p><button id="again">回首頁</button></p></div>';document.getElementById('again').onclick=home}
+    else{alert(j.msg||'送出失敗');btn.disabled=false;btn.textContent='送出報名'}
+  }).catch(function(){alert('網路異常，請稍後再試（資料不會重複送出）');btn.disabled=false;btn.textContent='送出報名'});
+}
+if(T.api){app.innerHTML='<div class="muted" style="text-align:center">載入中…</div>';
+  fetch(T.api+'?api=config',{credentials:'omit'}).then(function(r){return r.json()}).then(function(j){if(j.ok){T.ceremonies=j.ceremonies;T.bank=j.bank}home()}).catch(function(){app.innerHTML='<div class="notice">系統暫時無法連線，請稍後再試。</div>'});
+}else home();
+})();
+</script></body></html>
