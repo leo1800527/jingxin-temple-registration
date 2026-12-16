@@ -2,7 +2,7 @@ var SS_ID='1YcuqW8K94TZG1uL5_PmxMCPvcivsN0DcXhpwZBRjJyU';
 var TAB={C:'法會',I:'項目',F:'家庭',M:'成員',R:'報名',RI:'報名項目',P:'付款',RC:'收據',U:'後台帳號',H:'首頁內容',L:'系統記錄',S:'設定'};
 var HEAD={
  C:['法會ID','名稱','年度','開放','法會日期','報名期間','聯絡電話','說明','開始日','結束日'],
- I:['法會ID','項目ID','名稱','單價','單位','名額','說明','欄位','線下'],
+ I:['法會ID','項目ID','名稱','單價','單位','名額','說明','欄位','線下','分組'],
  F:['家庭編號','聯絡人','電話','地址','建立日','備註'],
  M:['成員編號','家庭編號','姓名','性別','曆別','民國年','月','日','閏月','時辰','地址'],
  R:['報名編號','年度','法會ID','家庭編號','聯絡人','電話','地址','報名狀態','付款狀態','應繳','隨喜','已收金額','建立時間','Token','備註'],
@@ -45,7 +45,7 @@ function config_(){
   var cs=rows_('C').map(function(c){var open=isOpen_(c);
     var o={id:c['法會ID'],name:c['名稱'],year:c['年度'],date:c['法會日期'],period:c['報名期間'],contact:String(c['聯絡電話']||''),sub:c['說明'],open:open,items:[]};
     if(open)o.items=items.filter(function(i){return i['法會ID']===c['法會ID']}).map(function(i){var lim=i['名額']===''||i['名額']==null?null:Number(i['名額']);
-      return {id:i['項目ID'],name:i['名稱'],price:Number(i['單價'])||0,unit:i['單位'],desc:i['說明'],offline:i['線下']==='是',limit:lim,left:lim===null?null:Math.max(0,lim-(u[i['項目ID']]||0)),fields:JSON.parse(i['欄位']||'[]')}});
+      return {id:i['項目ID'],name:i['名稱'],price:Number(i['單價'])||0,unit:i['單位'],desc:i['說明'],offline:i['線下']==='是',group:String(i['分組']||''),na:String(i['單價']).trim()==='',limit:lim,left:lim===null?null:Math.max(0,lim-(u[i['項目ID']]||0)),fields:JSON.parse(i['欄位']||'[]')}});
     return o});
   var live=S['匯款資訊已確認']==='是'&&S['帳號'];
   return {ok:true,live:!!live,ceremonies:cs,home:H,bank:live?{bank:S['銀行'],branch:S['分行'],acct:S['帳號'],name:S['戶名']}:null};
@@ -65,7 +65,8 @@ function submit_(d){
     (d.items||[]).forEach(function(q){
       var it=items.filter(function(i){return i['項目ID']===q.id})[0];if(!it||it['線下']==='是')return;
       var fields=JSON.parse(it['欄位']||'[]'),tf=fields.some(function(f){return f.k==='tables'}),price=Number(it['單價'])||0;
-      (q.recs||[]).slice(0,60).forEach(function(r){var o={};fields.forEach(function(f){o[f.k]=safe_(r[f.k])});
+      if(String(it['分組']||'')&&String(it['單價']).trim()==='')return;
+      (q.recs||[]).slice(0,60).forEach(function(r){var o={};fields.forEach(function(f){o[f.k]=safe_(r[f.k]);if(f.opts&&o[f.k]&&f.opts.indexOf(o[f.k])<0)o[f.k]=''});
         var n=tf?Math.max(0,Math.min(999,Math.floor(Number(r.tables)||0))):1;if(!n)return;lines.push({it:it,n:n,price:price,o:o})});
     });
     var need={};lines.forEach(function(l){need[l.it['項目ID']]=(need[l.it['項目ID']]||0)+l.n});
@@ -190,6 +191,15 @@ function setupSheets(){
     (TEXTCOL[k]||[]).forEach(function(c){sh.getRange(1,c,sh.getMaxRows(),1).setNumberFormat('@')});
   });
   var H=s.getSheetByName(TAB.H);if(H.getLastRow()<2)[['臉書','https://www.facebook.com/princess033170303/'],['LINE','https://line.me/ti/g/AxpjaMGZaY'],['電話',''],['地址',''],['地圖連結',''],['廟宇沿革',''],['主祀神明',''],['廟宇特色',''],['最新消息','']].forEach(function(r){H.appendRow(r)});
+
+  if(!rows_('C').some(function(c){return c['法會ID']==='lidou'})){
+    sh_('C').appendRow(['lidou','禮斗祈安法會',2027,'否','','','','斗位價格與日期公告後開放','','']);
+    var F=JSON.stringify([{k:'name',label:'姓名'},{k:'cal',label:'曆別',opts:['國曆','農曆']},{k:'y',label:'民國年',type:'number'},{k:'m',label:'月（農曆閏月請註明，如 閏4）'},{k:'d',label:'日',type:'number'},{k:'time',label:'時辰',opts:['子','丑','寅','卯','辰','巳','午','未','申','酉','戌','亥','吉時']},{k:'addr',label:'地址'}]);
+    [['五福祥運斗',[['玉皇至尊禮斗',1],['大勢至菩薩禮斗',2],['五斗星君禮斗',2],['三官大帝財斗',3],['五路財神財斗',3]]],
+     ['十二神尊斗',['西華金母斗','無極老母斗','觀世音菩薩斗','廣澤尊王斗','真武大帝玄天斗','開漳聖王斗','九天玄女斗','地母元君斗','文財神斗','武財神斗','關聖帝君斗','天上聖母斗'].map(function(n){return [n,'']})],
+     ['特殊斗',[['玉皇三公主斗首',''],['玉皇三公主副斗首',''],['福祿貴人斗',''],['魁星斗','']]]].forEach(function(g,gi){
+      g[1].forEach(function(x,i){sh_('I').appendRow(['lidou','ld'+gi+'_'+i,x[0],'','位',x[1],'',F,'否',g[0]])})});
+  }
   var C=s.getSheetByName(TAB.C);if(C.getRange(1,9).getValue()!=='開始日')C.getRange(1,9,1,2).setValues([['開始日','結束日']]);
 }
 function selfTest(){

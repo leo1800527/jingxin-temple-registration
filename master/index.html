@@ -36,6 +36,7 @@ a{color:var(--red)}
 body,nav{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' fill='none' stroke='%23A68A53' stroke-opacity='.22'%3E%3Ccircle cx='0' cy='0' r='40'/%3E%3Ccircle cx='80' cy='0' r='40'/%3E%3Ccircle cx='0' cy='80' r='40'/%3E%3Ccircle cx='80' cy='80' r='40'/%3E%3Ccircle cx='40' cy='40' r='40'/%3E%3C/svg%3E");background-attachment:fixed}
 header{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='80' fill='none' stroke='%23E7C77A' stroke-opacity='.2' stroke-width='1.5'%3E%3Cpath d='M20 34c-10 0-10-12 0-12 2-8 16-8 18 0 4-8 20-5 18 3 10-2 12 9 2 9zM64 74c-10 0-10-12 0-12 2-8 16-8 18 0 4-8 20-5 18 3 10-2 12 9 2 9z'/%3E%3C/svg%3E")}
 [hidden]{display:none!important}
+.pk{display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:center;border:1.5px solid #cdbf9f;border-radius:12px;padding:12px;margin:8px 0;background:#fff;cursor:pointer;font-weight:400}.pk input{width:26px;min-height:26px;accent-color:var(--red)}.pk:has(input:checked){border-color:var(--red);background:#fbf1ee}.pk.off{opacity:.5;cursor:not-allowed}.pk .price{text-align:right;font-size:20px}select{width:100%;min-height:54px;font:inherit;font-size:19px;padding:8px 14px;border:1.5px solid #cdbf9f;border-radius:10px;background:#fff;color:var(--ink)}
 </style></head><body>
 <header><svg width="320" height="62" viewBox="0 0 320 62" fill="none" stroke="#c9ad72" stroke-width="2" aria-hidden="true">
 <path d="M14 40Q58 40 90 22Q120 10 160 8Q200 10 230 22Q262 40 306 40"/><path d="M14 40q-8-2-10-12M306 40q8-2 10-12M58 46Q100 40 112 28H208Q220 40 262 46"/>
@@ -69,24 +70,39 @@ function home(){
 }
 function start(id){
   var c=T.ceremonies.filter(function(c){return c.id===id})[0];
-  S={c:c,step:0,basic:{},items:{},donation:0,pay:{}};
+  S={c:c,step:0,basic:{},items:{},sel:{},donation:0,pay:{}};
   c.items.forEach(function(it){S.items[it.id]=[]});
   render();
 }
 var online=function(c){return c.items.filter(function(i){return !i.offline})};
-function total(){var t=0;S.c.items.forEach(function(it){if(!it.offline)t+=it.price*count(it)});return t+(Number(S.donation)||0)}
+function isPick(c){return c.items.some(function(i){return i.group})}
 function filled(r){return Object.keys(r).some(function(k){return r[k]})}
-function count(it){var L=S.items[it.id].filter(filled);return it.fields.some(function(f){return f.k==='tables'})?L.reduce(function(a,r){return a+(Number(r.tables)||0)},0):L.length}
+function count(it){
+  if(isPick(S.c))return S.sel[it.id]?S.items[it.id].length:0;
+  var L=S.items[it.id].filter(filled);return it.fields.some(function(f){return f.k==='tables'})?L.reduce(function(a,r){return a+(Number(r.tables)||0)},0):L.length}
+function total(){var t=0;S.c.items.forEach(function(it){if(!it.offline&&it.price)t+=it.price*count(it)});return t+(Number(S.donation)||0)}
+function steps(){var c=S.c,L=[{t:'basic'}];
+  if(isPick(c)){L.push({t:'pick'},{t:'detail'})}else online(c).forEach(function(it){L.push({t:'item',it:it})});
+  L.push({t:'pay'},{t:'confirm'});return L}
+function selItems(){return online(S.c).filter(function(i){return S.sel[i.id]})}
 function render(){
-  var c=S.c,its=online(c),n=its.length+3,st=S.step,x='<div class="steps">';
+  var c=S.c,L=steps(),n=L.length,st=S.step,cur=L[st],x='<div class="steps">';
   for(var i=0;i<n;i++)x+='<i class="'+(i<=st?'on':'')+'"></i>';x+='</div><div class="stepname">'+(c.icon||'🏮')+' '+h(c.name)+'　第 '+(st+1)+' / '+n+' 步</div>';
   if(!T.api)x+='<div class="notice">預覽版：目前不會送出任何資料。</div>';else if(!T.bank)x+='<div class="notice">測試階段：資料會送出到系統，但請勿匯款。</div>';
-  if(st===0){
-    x+='<div class="card"><h2>'+(c.icon||'🏮')+' '+h(c.name)+'・基本資料</h2>'
-    +fld('name','報名人姓名*')+fld('phone','聯絡電話*')+fld('addr','地址')+'</div>';
-  }else if(st<=its.length){
-    var it=its[st-1];x+='<div class="card"><h2>'+({zanpu:'🍚',jiapu:'🏮',jianba:'🕯️',shezui:'📿'}[it.id]||'🔸')+' '+h(it.name)+'</h2><div class="price">'+(it.price?money(it.price)+' ／'+h(it.unit):'免費')+'</div><div class="muted">'+h(it.desc)+'</div><div id="rows"></div><p><button class="ghost" id="add">＋ 新增一筆</button></p></div>';
-  }else if(st===its.length+1){
+  if(cur.t==='basic'){
+    x+='<div class="card"><h2>🪷 基本資料</h2>'+fld('name','報名人（聯絡人）姓名*')+fld('phone','聯絡電話*')+fld('addr','地址')+'</div>';
+  }else if(cur.t==='item'){
+    var it=cur.it;x+='<div class="card"><h2>'+({zanpu:'🍚',jiapu:'🏮',jianba:'🕯️',shezui:'📿'}[it.id]||'🔸')+' '+h(it.name)+'</h2><div class="price">'+(it.price?money(it.price)+' ／'+h(it.unit):'免費')+'</div><div class="muted">'+h(it.desc)+'</div><div id="rows"></div><p><button class="ghost" id="add">＋ 新增一筆</button></p></div>';
+  }else if(cur.t==='pick'){
+    x+='<div class="card"><h2>🌟 選擇斗位</h2><div class="muted">可複選。每個斗位下一步要填寫姓名、生辰、時辰、地址。</div>';var g='';
+    online(c).forEach(function(it){
+      if(it.group!==g){g=it.group;x+='<h3 style="margin:18px 0 6px;color:var(--red)">'+h(g)+'</h3>'}
+      var na=!it.price,full=it.left===0,dis=na||full;
+      x+='<label class="pk'+(dis?' off':'')+'"><input type="checkbox" data-pk="'+h(it.id)+'"'+(S.sel[it.id]?' checked':'')+(dis?' disabled':'')+'><span><b>'+h(it.name)+'</b>'+(it.desc?'<br><span class="muted">'+h(it.desc)+'</span>':'')+'</span><span class="price">'+(na?'價格待公告':full?'已額滿':money(it.price))+(!na&&!full&&it.left!=null?'<br><span class="muted">剩 '+it.left+' 名</span>':'')+'</span></label>'});
+    x+='</div>';
+  }else if(cur.t==='detail'){
+    x+='<div class="card"><h2>📝 斗位資料</h2><div id="dets"></div></div>';
+  }else if(cur.t==='pay'){
     x+='<div class="card"><h2>🙏 隨喜與匯款</h2>'+(c.donation?'<label>'+h(c.donation.label)+'</label><input id="don" type="number" min="0" value="'+(S.donation||'')+'">':'')
     +(T.bank?'<div class="notice" style="margin-top:8px">匯款帳號：'+h(T.bank.bank)+' '+h(T.bank.branch)+'<br><b>'+h(T.bank.acct)+'</b>　戶名：'+h(T.bank.name)+'<br>匯款後請填寫以下資料。</div>':'<div class="notice" style="margin-top:8px">匯款帳號尚未公布（測試階段，請勿匯款）。</div>')
     +pf('payer','匯款人姓名*')+pf('amount','匯款金額')+pf('date','匯款日期*')+pf('last5','匯款帳號末5碼*')+pf('memo','備註')+'</div>'
@@ -98,39 +114,53 @@ function render(){
   app.innerHTML=x;
   var hm=document.createElement('p');hm.innerHTML='<a href="#" id="home" class="muted">← 回首頁</a>';app.appendChild(hm);
   document.getElementById('home').onclick=function(e){e.preventDefault();home()};
-  if(st>0&&st<=its.length)rows(its[st-1]);
-  bind(its,n);
+  if(cur.t==='item')rows(cur.it,document.getElementById('rows'),true);
+  if(cur.t==='detail')dets();
+  app.querySelectorAll('[data-pk]').forEach(function(e){e.onchange=function(){var id=e.dataset.pk;S.sel[id]=e.checked;S.items[id]=e.checked?[{}]:[];tot()}});
+  bind(L,n);
+}
+function dets(){
+  var box=document.getElementById('dets'),its=selItems();
+  if(!its.length){box.innerHTML='<div class="notice">尚未選擇斗位，請回上一步選擇。</div>';return}
+  box.innerHTML=its.map(function(it){return '<div class="dgrp" data-it="'+h(it.id)+'"><h3 style="margin:14px 0 4px;color:var(--red)">'+h(it.name)+'</h3><div class="muted">'+money(it.price)+' ／'+h(it.unit||'位')+'</div><div class="rw"></div><p><button class="ghost add">＋ 再新增一位（同斗位）</button></p></div>'}).join('');
+  box.querySelectorAll('.dgrp').forEach(function(g){var it=its.filter(function(i){return i.id===g.dataset.it})[0];
+    rows(it,g.querySelector('.rw'),false);g.querySelector('.add').onclick=function(){if(it.left!=null&&S.items[it.id].length>=it.left){alert('此斗位名額不足');return}S.items[it.id].push({});rows(it,g.querySelector('.rw'),false);tot()}})
 }
 function fld(k,l){return '<label>'+l+'</label><input data-b="'+k+'" value="'+h(S.basic[k]||'')+'">'}
 function pf(k,l){return '<label>'+l+'</label><input data-p="'+k+'" value="'+h(S.pay[k]||'')+'">'}
-function rows(it){
-  var box=document.getElementById('rows'),list=S.items[it.id];if(!list.length)list.push({});
-  box.innerHTML=list.map(function(r,i){return '<div class="row"><b>報名 No.'+(i+1)+'</b>'+it.fields.map(function(f){return '<label>'+h(f.label)+'</label><input data-r="'+i+'" data-k="'+f.k+'" '+(f.type==='number'?'type="number" min="1" ':'')+'value="'+h(r[f.k]||'')+'">'}).join('')+(list.length>1?'<p><button class="ghost" data-del="'+i+'">刪除</button></p>':'')+'</div>'}).join('');
-  box.querySelectorAll('input').forEach(function(e){e.oninput=function(){list[e.dataset.r][e.dataset.k]=e.value;tot()}});
-  box.querySelectorAll('[data-del]').forEach(function(b){b.onclick=function(){list.splice(b.dataset.del,1);rows(it);tot()}});
-  document.getElementById('add').onclick=function(){list.push({});rows(it)};
+function rows(it,box,addbtn){
+  var list=S.items[it.id];if(!list.length&&addbtn)list.push({});
+  var ctl=function(f,i,r){
+    if(f.opts)return '<select data-r="'+i+'" data-k="'+f.k+'"><option value="">請選擇</option>'+f.opts.map(function(o){return '<option'+(r[f.k]===o?' selected':'')+'>'+h(o)+'</option>'}).join('')+'</select>';
+    return '<input data-r="'+i+'" data-k="'+f.k+'" '+(f.type==='number'?'type="number" inputmode="numeric" min="1" ':'')+'value="'+h(r[f.k]||'')+'">'};
+  box.innerHTML=list.map(function(r,i){return '<div class="row"><b>第 '+(i+1)+' 筆</b>'+it.fields.map(function(f){return '<label>'+h(f.label)+(f.opt?'':' *')+'</label>'+ctl(f,i,r)}).join('')+(list.length>1?'<p><button class="ghost" data-del="'+i+'">刪除這筆</button></p>':'')+'</div>'}).join('');
+  box.querySelectorAll('input,select').forEach(function(e){e.oninput=e.onchange=function(){list[e.dataset.r][e.dataset.k]=e.value;tot()}});
+  box.querySelectorAll('[data-del]').forEach(function(b){b.onclick=function(){list.splice(b.dataset.del,1);rows(it,box,addbtn);tot()}});
+  if(addbtn){var a=document.getElementById('add');if(a)a.onclick=function(){list.push({});rows(it,box,addbtn)}}
 }
-function tot(){document.querySelector('.total b').textContent=money(total())}
-function bind(its,n){
+function tot(){var b=document.querySelector('.total b');if(b)b.textContent=money(total())}
+function bind(L,n){
   app.querySelectorAll('[data-b]').forEach(function(e){e.oninput=function(){S.basic[e.dataset.b]=e.value}});
   app.querySelectorAll('[data-p]').forEach(function(e){e.oninput=function(){S.pay[e.dataset.p]=e.value}});
   var d=document.getElementById('don');if(d)d.oninput=function(){S.donation=d.value;tot()};
   document.getElementById('prev').onclick=function(){S.step--;render()};
   document.getElementById('next').onclick=function(){
-    var m=check(its);if(m){alert(m);return}
+    var m=check(L[S.step]);if(m){alert(m);return}
     if(S.step===n-1){done();return}S.step++;render();scrollTo(0,0)};
 }
-function check(its){
-  if(S.step===0&&(!S.basic.name||!S.basic.phone))return '請填寫姓名與聯絡電話';
-  if(S.step>0&&S.step<=its.length){var it=its[S.step-1];
-    for(var r of S.items[it.id]){var any=Object.keys(r).some(function(k){return r[k]});if(!any)continue;
-      for(var f of it.fields)if(!f.opt&&!r[f.k])return '請填寫完整：'+f.label}}
-  if(T.bank&&S.step===its.length+1&&total()>0&&(!S.pay.payer||!S.pay.date||!S.pay.last5))return '請填寫匯款人、日期與帳號末5碼';
-  if(S.step===its.length+2&&total()===0&&!its.some(function(i){return S.items[i.id].some(function(r){return Object.keys(r).length})}))return '尚未選擇任何項目';
+function recsOf(it){return isPick(S.c)?(S.sel[it.id]?S.items[it.id]:[]):S.items[it.id].filter(filled)}
+function check(cur){
+  var c=S.c;
+  if(cur.t==='basic'&&(!S.basic.name||!S.basic.phone))return '請填寫姓名與聯絡電話';
+  if(cur.t==='item'){for(var r of S.items[cur.it.id]){if(!filled(r))continue;for(var f of cur.it.fields)if(!f.opt&&!r[f.k])return '請填寫完整：'+f.label}}
+  if(cur.t==='pick'&&!selItems().length)return '請至少選擇一個斗位';
+  if(cur.t==='detail'){for(var it of selItems())for(var r2 of S.items[it.id])for(var f2 of it.fields)if(!f2.opt&&!r2[f2.k])return it.name+'：請填寫完整（'+f2.label+'）'}
+  if(cur.t==='pay'&&T.bank&&total()>0&&(!S.pay.payer||!S.pay.date||!S.pay.last5))return '請填寫匯款人、日期與帳號末5碼';
+  if(cur.t==='confirm'&&total()===0&&!online(c).some(function(i){return recsOf(i).some(filled)||isPick(c)&&S.sel[i.id]}))return '尚未選擇任何項目';
 }
 function summary(){
   var x='<p>'+h(S.basic.name)+'　'+h(S.basic.phone)+'</p>';
-  online(S.c).forEach(function(it){var l=S.items[it.id].filter(function(r){return Object.keys(r).some(function(k){return r[k]})});
+  online(S.c).forEach(function(it){var l=recsOf(it).filter(filled);
     if(l.length)x+='<p><b>'+h(it.name)+'</b> × '+count(it)+'<br>'+l.map(function(r){return h(it.fields.map(function(f){return r[f.k]}).filter(Boolean).join('／'))}).join('<br>')+'</p>'});
   if(S.donation)x+='<p>隨喜功德款 '+money(S.donation)+'</p>';return x;
 }
@@ -138,7 +168,7 @@ function done(){
   if(!T.api){app.innerHTML='<div class="card"><h2>預覽完成</h2><p>這是預覽版，資料沒有送出。</p></div>';return}
   var btn=document.getElementById('next');btn.disabled=true;btn.textContent='送出中…';
   if(!S.token)S.token='t'+Date.now()+Math.random().toString(36).slice(2,8);
-  var d={cid:S.c.id,basic:S.basic,donation:S.donation,pay:S.pay,token:S.token,items:online(S.c).map(function(it){return{id:it.id,recs:S.items[it.id].filter(filled)}})};
+  var d={cid:S.c.id,basic:S.basic,donation:S.donation,pay:S.pay,token:S.token,items:online(S.c).map(function(it){return{id:it.id,recs:recsOf(it).filter(filled)}})};
   fetch(T.api,{method:'POST',body:JSON.stringify({fn:'submit',d:d}),credentials:'omit'}).then(function(r){return r.json()}).then(function(j){
     if(j.ok){app.innerHTML='<div class="card"><h2>🙏 報名完成</h2><p>感謝您的報名。'+(T.bank?'我們收到匯款後會確認。':'')+'</p><p class="muted">請截圖保存此頁。</p><p><button id="again">回首頁</button></p></div>';document.getElementById('again').onclick=home}
     else{alert(j.msg||'送出失敗');btn.disabled=false;btn.textContent='送出報名'}
