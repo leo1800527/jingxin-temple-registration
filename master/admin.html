@@ -2,71 +2,90 @@
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>境心殿・後台</title>
 <style>
-:root{--r:#8c2a1f;--g:#b8893a}*{box-sizing:border-box}
-body{margin:0;background:#fbf5e8;color:#3b3128;font:15px/1.6 "Noto Serif TC","PingFang TC",sans-serif}
-header{background:var(--r);color:#f6e3a8;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid var(--g)}
-main{max-width:1000px;margin:0 auto;padding:12px}
-button{background:var(--r);color:#fff;border:0;border-radius:6px;padding:7px 12px;font:inherit;cursor:pointer}
-button.g{background:#fff;color:var(--r);border:1px solid var(--r)}
-input,select{padding:8px;border:1px solid #d8c9a0;border-radius:6px;font:inherit;background:#fff}
-.card{background:#fff;border:1px solid #e7d9b5;border-radius:10px;padding:12px;margin:10px 0}
+:root{--r:#8B2929;--g:#A68A53}*{box-sizing:border-box}
+body{margin:0;background:#F8F4EB;color:#292724;font:16px/1.6 "Noto Sans TC","PingFang TC",sans-serif}
+header{background:var(--r);color:#f6e3a8;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid var(--g);flex-wrap:wrap;gap:6px}
+main{max-width:1040px;margin:0 auto;padding:12px}
+button{background:var(--r);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+button.g{background:#fff;color:var(--r);border:1px solid var(--r)}button:disabled{opacity:.4}
+input,select,textarea{padding:8px;border:1px solid #cdbf9f;border-radius:8px;font:inherit;background:#fff;max-width:100%}
+.card{background:#fffdf8;border:1px solid #e4dac6;border-radius:12px;padding:14px;margin:10px 0}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
-.st{display:inline-block;padding:1px 8px;border-radius:10px;font-size:13px;background:#eee}
-.st.p{background:#fff3cd}.st.ok{background:#d6f0d6}.st.x{background:#ddd;color:#777}
-.m{color:#8a7a55;font-size:13px}.hide{display:none}
+.tabs button{background:#fff;color:var(--r);border:1px solid var(--r)}.tabs button.on{background:var(--r);color:#fff}
+.st{display:inline-block;padding:1px 10px;border-radius:10px;font-size:13px;background:#eee}
+.st.p{background:#fff3cd}.st.ok{background:#d6f0d6}.st.w{background:#fde0dc;color:#8b2929}.st.r{background:#dbe7fb}.st.x{background:#ddd;color:#777}
+.m{color:#6b645a;font-size:13px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{background:#fff;border:1px solid #e4dac6;border-radius:12px;padding:12px;text-align:center}.kpi b{display:block;font-size:26px;color:var(--r)}
+table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;border-bottom:1px solid #e4dac6;text-align:left;font-size:14px}
+.err{background:#fde0dc;color:#8b2929;padding:8px 12px;border-radius:8px;margin:8px 0}
 </style></head><body>
-<header><b>境心殿・後台</b><span id="who"></span></header>
+<header><b>🏮 境心殿・後台</b><span id="who" class="m" style="color:#f6e3a8"></span></header>
 <main id="app"></main>
 <script src="config.js"></script>
 <script>
 (function(){
-var api=window.TEMPLE.api,app=document.getElementById('app'),code='',role='',cur='',data=null,flt='';
+var api=window.TEMPLE.api,app=document.getElementById('app'),code='',me=null,tab='dash',cur='',flt='',q='',data=null,cers=[];
 function h(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function money(n){return '$'+Number(n||0).toLocaleString()}
 function call(o){o.code=code;return fetch(api,{method:'POST',body:JSON.stringify(o),credentials:'omit'}).then(function(r){return r.json()})}
+function can(k){return me&&me.perms.indexOf(k)>=0}
 function login(msg){
-  app.innerHTML='<div class="card" style="max-width:360px;margin:40px auto"><h3>後台登入</h3>'+(msg?'<p style="color:#b00">'+h(msg)+'</p>':'')+'<input id="c" type="password" placeholder="登入碼" style="width:100%"><p><button id="go" style="width:100%">登入</button></p></div>';
-  var f=function(){code=document.getElementById('c').value;call({fn:'admin_login'}).then(function(j){if(j.ok){role=j.role;document.getElementById('who').textContent=j.name+'（'+j.role+'）';try{sessionStorage.setItem('jxc',code)}catch(e){}load()}else login(j.msg)})};
+  app.innerHTML='<div class="card" style="max-width:360px;margin:40px auto"><h3>後台登入</h3>'+(msg?'<div class="err">'+h(msg)+'</div>':'')+'<input id="c" type="password" placeholder="登入碼" style="width:100%"><p><button id="go" style="width:100%">登入</button></p></div>';
+  var f=function(){code=document.getElementById('c').value;call({fn:'admin_login'}).then(function(j){if(j.ok){start(j)}else login(j.msg)}).catch(function(){login('連線失敗')})};
   document.getElementById('go').onclick=f;document.getElementById('c').onkeydown=function(e){if(e.key==='Enter')f()};
 }
-function load(){call({fn:'admin_list',cid:cur}).then(function(j){if(!j.ok){login(j.msg);return}data=j;show()})}
-var ST={'待確認匯款':'p','已收款':'ok','已取消':'x','已退款':'x'};
-function show(){
-  var L=data.list.filter(function(r){return !flt||r.st===flt}),adm=data.admin;
-  var tot=L.filter(function(r){return r.st==='已收款'}).reduce(function(a,r){return a+Number(r.total||0)+Number(r.don||0)},0);
-  var x='<div class="bar"><select id="cs"><option value="">全部法會</option>'+data.ceremonies.map(function(c){return '<option value="'+h(c.id)+'"'+(c.id===cur?' selected':'')+'>'+h(c.name)+(c.open==='是'?'':'（未開放）')+'</option>'}).join('')+'</select>'
-   +'<select id="fs"><option value="">全部狀態</option>'+Object.keys(ST).map(function(k){return '<option'+(k===flt?' selected':'')+'>'+k+'</option>'}).join('')+'</select>'
-   +'<button class="g" id="rf">重新整理</button><button class="g" id="csv">匯出 CSV</button>'+(adm&&cur?'<button class="g" id="ed">法會設定</button>':'')+'</div>'
-   +'<div class="m">共 '+L.length+' 筆；已收款合計 $'+tot.toLocaleString()+'</div><div id="ced"></div>';
+function start(j){me=j;try{sessionStorage.setItem('jxc',code)}catch(e){}document.getElementById('who').innerHTML=h(j.name)+'（'+h(j.role)+'）　<a href="#" id="lo" style="color:#f6e3a8">登出</a>';
+  document.getElementById('lo').onclick=function(e){e.preventDefault();try{sessionStorage.removeItem('jxc')}catch(x){}location.reload()};show()}
+function tabs(){var T=[['dash','📊 總覽'],['regs','📋 報名與付款']];if(can('admin'))T.push(['cer','⚙️ 法會設定'],['home','🏠 首頁內容']);
+  return '<div class="bar tabs">'+T.map(function(t){return '<button data-t="'+t[0]+'" class="'+(tab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')+'</div>'}
+function show(){app.innerHTML=tabs()+'<div id="body">載入中…</div>';app.querySelectorAll('[data-t]').forEach(function(b){b.onclick=function(){tab=b.dataset.t;show()}});({dash:dash,regs:regs,cer:cer,home:home})[tab]()}
+function dash(){call({fn:'admin_dashboard'}).then(function(j){var d=j.d,B=document.getElementById('body');
+  B.innerHTML='<div class="grid"><div class="kpi">今日新增報名<b>'+d.today+'</b></div><div class="kpi">待確認付款<b>'+d.pending+'</b></div><div class="kpi">今日收款<b>'+money(d.todayPaid)+'</b></div></div>'
+  +'<div class="card"><b>各法會統計</b><table><tr><th>法會</th><th>報名數</th><th>應收</th><th>已收</th></tr>'+d.per.map(function(p){return '<tr><td>'+h(p.name)+'</td><td>'+p.n+'</td><td>'+money(p.due)+'</td><td>'+money(p.got)+'</td></tr>'}).join('')+'</table></div>'
+  +'<div class="card"><b>各項目剩餘名額</b><table>'+(d.left.map(function(l){return '<tr><td>'+h(l.name)+'</td><td>剩 '+l.left+' / '+l.total+'</td></tr>'}).join('')||'<tr><td class="m">沒有限額項目</td></tr>')+'</table></div>'
+  +'<div class="card"><b>最近報名</b><table>'+d.recent.map(function(r){return '<tr><td>'+h(r.t)+'</td><td>'+h(r.name)+'</td><td>'+money(r.due)+'</td><td>'+h(r.pst)+'</td></tr>'}).join('')+'</table></div>'
+  +'<div class="card"><b>最近付款</b><table>'+(d.recentPay.map(function(r){return '<tr><td>'+h(r.t)+'</td><td>'+h(r.no)+'</td><td>'+money(r.amt)+'</td><td>'+h(r.st)+'</td><td>'+h(r.by)+'</td></tr>'}).join('')||'<tr><td class="m">尚無</td></tr>')+'</table></div>'})}
+var PC={'待確認':'p','已付款':'ok','金額不符':'w','需人工聯絡':'w','已開立收據':'r'};
+function regs(){call({fn:'admin_list',cid:cur,pst:flt,q:q}).then(function(j){data=j;cers=j.ceremonies;var B=document.getElementById('body'),L=j.list;
+  var x='<div class="bar"><input id="q" placeholder="搜尋：姓名／電話／地址／家庭編號／報名編號／末5碼" value="'+h(q)+'" style="flex:1;min-width:220px"><select id="cs"><option value="">全部法會</option>'+cers.map(function(c){return '<option value="'+h(c.id)+'"'+(c.id===cur?' selected':'')+'>'+h(c.name)+'</option>'}).join('')+'</select><select id="fs"><option value="">全部付款狀態</option>'+Object.keys(PC).map(function(k){return '<option'+(k===flt?' selected':'')+'>'+k+'</option>'}).join('')+'</select><button id="go">搜尋</button>'+(can('exp')?'<button class="g" id="csv">匯出 CSV</button>':'')+'</div><div class="m">共 '+L.length+' 筆（最多顯示 300）</div>';
   L.forEach(function(r){
-    x+='<div class="card"><div class="bar"><b>'+h(r.name)+'</b><a href="tel:'+h(r.phone)+'">'+h(r.phone)+'</a><span class="st '+(ST[r.st]||'')+'">'+h(r.st)+'</span><span class="m">'+h(r.t)+'・'+h(r.no)+'</span></div>'
-    +r.lines.map(function(l){return '<div><b>'+h(l.name)+'</b> × '+l.n+'　<span class="m">'+l.recs.map(function(q){return h(Object.keys(q).map(function(k){return q[k]}).filter(Boolean).join('／'))}).join('；')+'</span></div>'}).join('')
-    +'<div>應繳 $'+Number(r.total||0).toLocaleString()+(r.don?'＋隨喜 $'+Number(r.don).toLocaleString():'')+'　<span class="m">匯款人 '+h(r.payer)+' '+h(r.pdate)+' 末5碼 '+h(r.last5)+(r.memo?'　備註：'+h(r.memo):'')+'</span></div>'
-    +'<div class="bar">'+['已收款','待確認匯款'].concat(adm?['已退款','已取消']:[]).filter(function(s){return s!==r.st}).map(function(s){return '<button class="g" data-no="'+h(r.no)+'" data-st="'+s+'">改為 '+s+'</button>'}).join('')+'</div></div>';
+    x+='<div class="card" data-no="'+h(r.no)+'"><div class="bar"><b>'+h(r.name)+'</b><a href="tel:'+h(r.phone)+'">'+h(r.phone)+'</a><span class="st '+(PC[r.pst]||'')+'">'+h(r.pst)+'</span>'+(r.st==='已取消'?'<span class="st x">已取消</span>':'')+'<span class="m">'+h(r.t)+'・'+h(r.no)+'・'+h(r.fid)+'</span></div>'
+    +'<div class="m">'+h(r.addr)+'</div>'
+    +r.lines.map(function(l){return '<div><b>'+h(l.name)+'</b> × '+l.n+' <span class="m">'+h(Object.keys(l.c).map(function(k){return l.c[k]}).filter(Boolean).join('／'))+'</span></div>'}).join('')
+    +'<div>應繳 <b>'+money(r.due)+'</b>'+(r.don?'（含隨喜 '+money(r.don)+'）':'')+'　已收 '+money(r.got)+'<br><span class="m">匯款人 '+h(r.payer)+'　日期 '+h(r.pdate)+'　末5碼 '+h(r.last5)+(r.memo?'　備註：'+h(r.memo):'')+(r.by?'　確認：'+h(r.by):'')+'</span></div><div class="bar act"></div><div class="fam"></div></div>'});
+  if(!L.length)x+='<div class="card m">沒有符合的資料</div>';
+  B.innerHTML=x;
+  var go=function(){q=document.getElementById('q').value;cur=document.getElementById('cs').value;flt=document.getElementById('fs').value;regs()};
+  document.getElementById('go').onclick=go;document.getElementById('q').onkeydown=function(e){if(e.key==='Enter')go()};document.getElementById('cs').onchange=go;document.getElementById('fs').onchange=go;
+  var cv=document.getElementById('csv');if(cv)cv.onclick=function(){csv(L)};
+  B.querySelectorAll('.card[data-no]').forEach(function(el){var r=L.filter(function(z){return z.no===el.dataset.no})[0],a=el.querySelector('.act'),ro=r.pst==='已開立收據';
+    var s='';
+    if(can('pay')&&!ro&&r.st!=='已取消'){s+='<input class="amt" type="number" value="'+(r.got||r.due)+'" style="width:110px" title="實收金額">';
+      ['已付款','金額不符','需人工聯絡','待確認'].forEach(function(k){if(k!==r.pst)s+='<button class="g" data-pst="'+k+'">'+k+'</button>'})}
+    if(can('receipt')&&r.pst==='已付款')s+='<button data-rc="1">🧾 開立收據</button>';
+    if(can('receipt')&&ro)s+='<button data-pdf="1">⬇️ 收據 PDF</button>';
+    s+='<button class="g" data-fam="'+h(r.fid)+'">👪 家庭歷年（'+r.fn+'）</button>';
+    if(can('cancel')&&!ro)s+='<button class="g" data-cx="'+(r.st==='已取消'?'undo':'cx')+'">'+(r.st==='已取消'?'恢復報名':'取消報名')+'</button>';
+    a.innerHTML=s;
+    a.querySelectorAll('[data-pst]').forEach(function(b){b.onclick=function(){var amt=a.querySelector('.amt');call({fn:'admin_pay',no:r.no,st:b.dataset.pst,amt:amt?amt.value:''}).then(function(j){if(j.ok){if(j.warn)alert(j.warn);regs()}else alert(j.msg)})}});
+    var rc=a.querySelector('[data-rc]');if(rc)rc.onclick=function(){var t=prompt('收據抬頭',r.name);if(t===null)return;call({fn:'admin_receipt',no:r.no,title:t}).then(function(j){if(j.ok){alert('已開立：'+j.rno);regs()}else alert(j.msg)})};
+    var pd=a.querySelector('[data-pdf]');if(pd)pd.onclick=function(){call({fn:'admin_receipt_pdf',no:r.no}).then(function(j){if(!j.ok){alert(j.msg);return}var bin=atob(j.b64),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);var l=document.createElement('a');l.href=URL.createObjectURL(new Blob([u],{type:'application/pdf'}));l.download=j.name;l.click()})};
+    var fm=a.querySelector('[data-fam]');fm.onclick=function(){call({fn:'admin_family',fid:r.fid}).then(function(j){el.querySelector('.fam').innerHTML='<table>'+j.regs.map(function(g){return '<tr><td>'+h(g.year)+'</td><td>'+h(g.cid)+'</td><td>'+money(g.due)+'</td><td>'+h(g.pst)+'</td><td>'+h(g.st)+'</td></tr>'}).join('')+'</table>'})};
+    var cx=a.querySelector('[data-cx]');if(cx)cx.onclick=function(){if(cx.dataset.cx==='cx'&&!confirm('確定取消這筆報名？名額會釋出。'))return;call({fn:'admin_cancel',no:r.no,undo:cx.dataset.cx==='undo'}).then(function(j){if(j.ok)regs();else alert(j.msg)})};
   });
-  if(!L.length)x+='<div class="card m">目前沒有資料</div>';
-  app.innerHTML=x;
-  document.getElementById('cs').onchange=function(){cur=this.value;load()};
-  document.getElementById('fs').onchange=function(){flt=this.value;show()};
-  document.getElementById('rf').onclick=load;
-  document.getElementById('csv').onclick=function(){csv(L)};
-  var ed=document.getElementById('ed');if(ed)ed.onclick=editC;
-  app.querySelectorAll('[data-no]').forEach(function(b){b.onclick=function(){call({fn:'admin_status',no:b.dataset.no,st:b.dataset.st}).then(function(j){if(j.ok)load();else alert(j.msg)})}});
-}
-function csv(L){
-  var q=function(v){v=String(v==null?'':v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
-  var rows=[['編號','時間','狀態','姓名','電話','地址','項目明細','應繳','隨喜','匯款人','匯款日期','末5碼','備註']];
-  L.forEach(function(r){rows.push([r.no,r.t,r.st,r.name,r.phone,r.addr,r.lines.map(function(l){return l.name+'×'+l.n+'：'+l.recs.map(function(x){return Object.keys(x).map(function(k){return x[k]}).filter(Boolean).join('/')}).join('；')}).join(' | '),r.total,r.don,r.payer,r.pdate,r.last5,r.memo])});
-  var b=new Blob(['﻿'+rows.map(function(r){return r.map(q).join(',')}).join('\n')],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='報名名單.csv';a.click();
-}
-function editC(){
-  var c=data.ceremonies.filter(function(c){return c.id===cur})[0];
-  document.getElementById('ced').innerHTML='<div class="card"><b>'+h(c.name)+' 設定</b><div class="bar"><label>開放報名 <select id="e_open"><option'+(c.open==='是'?' selected':'')+'>是</option><option'+(c.open!=='是'?' selected':'')+'>否</option></select></label></div>'
-   +'<div class="bar"><input id="e_date" placeholder="法會日期"><input id="e_period" placeholder="報名期間"><input id="e_contact" placeholder="聯絡電話"></div><button id="e_save">儲存</button> <span class="m">空白欄位不會修改。價格、名額請在試算表「項目」分頁修改。</span></div>';
-  document.getElementById('e_save').onclick=function(){
-    var s={open:document.getElementById('e_open').value};['date','period','contact'].forEach(function(k){var v=document.getElementById('e_'+k).value;if(v)s[k]=v});
-    call({fn:'admin_ceremony',cid:cur,set:s}).then(function(j){alert(j.ok?'已儲存':j.msg);if(j.ok)load()})};
-}
+})}
+function csv(L){var qq=function(v){v=String(v==null?'':v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+  var rows=[['報名編號','家庭編號','時間','付款狀態','報名狀態','聯絡人','電話','地址','項目','應繳','已收','匯款人','末5碼','備註']];
+  L.forEach(function(r){rows.push([r.no,r.fid,r.t,r.pst,r.st,r.name,r.phone,r.addr,r.lines.map(function(l){return l.name+'×'+l.n+'：'+Object.keys(l.c).map(function(k){return l.c[k]}).filter(Boolean).join('/')}).join(' | '),r.due,r.got,r.payer,r.last5,r.memo])});
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+rows.map(function(r){return r.map(qq).join(',')}).join('\n')],{type:'text/csv'}));a.download='報名名單.csv';a.click()}
+function cer(){call({fn:'admin_list',cid:'__none__'}).then(function(j){var B=document.getElementById('body');
+  B.innerHTML=j.ceremonies.map(function(c){return '<div class="card" data-c="'+h(c.id)+'"><b>'+h(c.name)+'</b><div class="bar"><label>開放報名 <select class="open"><option'+(c.open==='是'?' selected':'')+'>是</option><option'+(c.open!=='是'?' selected':'')+'>否</option></select></label></div>'
+   +'<div class="bar"><input class="start" placeholder="開始日 2027/05/01" value="'+h(c.start)+'"><input class="end" placeholder="結束日 2027/07/10" value="'+h(c.end)+'"></div><div class="bar"><input class="date" placeholder="法會日期" value="'+h(c.date)+'"><input class="period" placeholder="報名期間（顯示用）" value="'+h(c.period)+'"><input class="contact" placeholder="聯絡電話" value="'+h(c.contact)+'"></div><button class="save">儲存</button> <span class="m">價格與名額請在試算表「項目」分頁修改。開放時間：「開放」為是，且在開始日～結束日之間。</span></div>'}).join('');
+  B.querySelectorAll('[data-c]').forEach(function(el){el.querySelector('.save').onclick=function(){var v=function(c){return el.querySelector('.'+c).value};call({fn:'admin_ceremony',cid:el.dataset.c,set:{open:v('open'),start:v('start'),end:v('end'),date:v('date'),period:v('period'),contact:v('contact')}}).then(function(j){alert(j.ok?'已儲存':j.msg)})}})})}
+function home(){call({fn:'admin_home_get'}).then(function(j){var B=document.getElementById('body');
+  B.innerHTML='<div class="m">內容空白的區塊不會顯示在首頁。</div>'+j.rows.map(function(r){return '<div class="card" data-k="'+h(r.k)+'"><b>'+h(r.k)+'</b><br><textarea rows="3" style="width:100%">'+h(r.v)+'</textarea><button class="save">儲存</button></div>'}).join('');
+  B.querySelectorAll('[data-k]').forEach(function(el){el.querySelector('.save').onclick=function(){call({fn:'admin_home_set',k:el.dataset.k,v:el.querySelector('textarea').value}).then(function(x){alert(x.ok?'已儲存':x.msg)})}})})}
 try{code=sessionStorage.getItem('jxc')||''}catch(e){}
-if(code)call({fn:'admin_login'}).then(function(j){if(j.ok){role=j.role;document.getElementById('who').textContent=j.name+'（'+j.role+'）';load()}else login()});else login();
+if(code)call({fn:'admin_login'}).then(function(j){if(j.ok)start(j);else login()}).catch(function(){login()});else login();
 })();
 </script></body></html>

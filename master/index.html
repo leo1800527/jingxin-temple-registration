@@ -51,6 +51,7 @@ function money(n){return '$'+Number(n).toLocaleString()}
 function home(){
   var x='<div class="muted" style="text-align:center">請選擇要報名的法會</div>';
   T.ceremonies.forEach(function(c){
+    if(c.open===false){x+='<div class="card cer"><span class="big">🔒</span><h2>'+(c.icon||'🏮')+' '+h(c.name)+'</h2><div>🔒 本年度報名已截止</div><div class="muted">目前暫停開放報名。感謝您的支持。</div></div>';return}
     x+='<div class="card cer"><span class="big">'+(c.icon||'🏮')+'</span><h2>'+(c.icon||'🏮')+' '+h(c.name)+'</h2><div class="muted">'+h(c.sub)+'</div><p>'
     +(c.date?'<span class="tag">📅 '+h(c.date)+'</span>':'')+(c.period?'<span class="tag">📝 報名 '+h(c.period)+'</span>':'')+'</p>'
     +'<p style="margin-top:10px"><button data-go="'+c.id+'">🙏 我要報名</button></p></div>';
@@ -58,6 +59,11 @@ function home(){
   T.comingSoon.forEach(function(c){
     x+='<div class="card cer"><span class="big">'+(c.icon||'🏮')+'</span><h2>'+(c.icon||'🏮')+' '+h(c.name)+'</h2>'+(c.url?'<p><a class="btn" href="'+h(c.url)+'">前往報名</a></p>':'<div class="muted">敬請期待</div>')+'</div>';
   });
+  var H=T.home||{};
+  [['廟宇沿革','📜'],['主祀神明','🙏'],['廟宇特色','🏯'],['最新消息','📣']].forEach(function(k){if(H[k[0]])x+='<div class="card"><h2>'+k[1]+' '+k[0]+'</h2><div style="white-space:pre-line">'+h(H[k[0]])+'</div></div>'});
+  var ct='';if(H['電話'])ct+='<p>📞 <a href="tel:'+h(H['電話'])+'">'+h(H['電話'])+'</a></p>';if(H['地址'])ct+='<p>📍 '+h(H['地址'])+(/^https:/.test(H['地圖連結']||'')?' <a href="'+h(H['地圖連結'])+'">Google 地圖</a>':'')+'</p>';
+  if(/^https:/.test(H['臉書']||''))ct+='<p>👍 <a href="'+h(H['臉書'])+'">Facebook</a></p>';if(/^https:/.test(H['LINE']||''))ct+='<p>💬 <a href="'+h(H['LINE'])+'">LINE</a></p>';
+  if(ct)x+='<div class="card"><h2>📞 聯絡我們</h2>'+ct+'</div>';
   app.innerHTML=x;
   app.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){start(b.dataset.go)}});
 }
@@ -139,7 +145,7 @@ function done(){
   }).catch(function(){alert('網路異常，請稍後再試（資料不會重複送出）');btn.disabled=false;btn.textContent='送出報名'});
 }
 if(T.api){app.innerHTML='<div class="muted" style="text-align:center">載入中…</div>';
-  fetch(T.api+'?api=config',{credentials:'omit'}).then(function(r){return r.json()}).then(function(j){if(j.ok){T.ceremonies=j.ceremonies;T.ceremonies.forEach(function(c){c.icon=c.icon||'🏮'});T.bank=j.bank}home()}).catch(function(){app.innerHTML='<div class="notice">系統暫時無法連線，請稍後再試。</div>'});
+  fetch(T.api+'?api=config',{credentials:'omit'}).then(function(r){return r.json()}).then(function(j){if(j.ok){T.ceremonies=j.ceremonies;T.home=j.home;T.ceremonies.forEach(function(c){c.icon=c.icon||'🏮'});T.bank=j.bank}home()}).catch(function(){app.innerHTML='<div class="notice">系統暫時無法連線，請稍後再試。</div>'});
 }else home();
 })();
 </script></body></html>
