@@ -31,12 +31,12 @@ function money(n){return '$'+Number(n).toLocaleString()}
 function home(){
   var x='<div class="muted" style="text-align:center">請選擇要報名的法會</div>';
   T.ceremonies.forEach(function(c){
-    x+='<div class="card"><h2>'+c.icon+' '+h(c.name)+'</h2><div class="muted">'+h(c.sub)+'</div>'
+    x+='<div class="card"><h2>'+(c.icon||'🏮')+' '+h(c.name)+'</h2><div class="muted">'+h(c.sub)+'</div>'
     +(c.date?'<div>法會日期：'+h(c.date)+'</div>':'')+(c.period?'<div>報名期間：'+h(c.period)+'</div>':'')
     +'<p><button data-go="'+c.id+'">我要報名</button></p></div>';
   });
   T.comingSoon.forEach(function(c){
-    x+='<div class="card"><h2>'+c.icon+' '+h(c.name)+'</h2>'+(c.url?'<p><a class="btn" href="'+h(c.url)+'">前往報名</a></p>':'<div class="muted">敬請期待</div>')+'</div>';
+    x+='<div class="card"><h2>'+(c.icon||'🏮')+' '+h(c.name)+'</h2>'+(c.url?'<p><a class="btn" href="'+h(c.url)+'">前往報名</a></p>':'<div class="muted">敬請期待</div>')+'</div>';
   });
   app.innerHTML=x;
   app.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){start(b.dataset.go)}});
@@ -54,15 +54,15 @@ function count(it){var L=S.items[it.id].filter(filled);return it.fields.some(fun
 function render(){
   var c=S.c,its=online(c),n=its.length+3,st=S.step,x='<div class="steps">';
   for(var i=0;i<n;i++)x+='<i class="'+(i<=st?'on':'')+'"></i>';x+='</div>';
-  if(!T.api)x+='<div class="notice">預覽版：目前不會送出任何資料。</div>';
+  if(!T.api)x+='<div class="notice">預覽版：目前不會送出任何資料。</div>';else if(!T.bank)x+='<div class="notice">測試階段：資料會送出到系統，但請勿匯款。</div>';
   if(st===0){
-    x+='<div class="card"><h2>'+c.icon+' '+h(c.name)+'・基本資料</h2>'
+    x+='<div class="card"><h2>'+(c.icon||'🏮')+' '+h(c.name)+'・基本資料</h2>'
     +fld('name','報名人姓名*')+fld('phone','聯絡電話*')+fld('addr','地址')+'</div>';
   }else if(st<=its.length){
     var it=its[st-1];x+='<div class="card"><h2>'+h(it.name)+' '+(it.price?money(it.price)+'／'+it.unit:'免費')+'</h2><div class="muted">'+h(it.desc)+'</div><div id="rows"></div><p><button class="ghost" id="add">＋ 新增一筆</button></p></div>';
   }else if(st===its.length+1){
     x+='<div class="card"><h2>匯款與隨喜</h2>'+(c.donation?'<label>'+h(c.donation.label)+'</label><input id="don" type="number" min="0" value="'+(S.donation||'')+'">':'')
-    +'<div class="muted" style="margin-top:8px">匯款帳號待公告；匯款後請填寫以下資料。</div>'
+    +(T.bank?'<div class="notice" style="margin-top:8px">匯款帳號：'+h(T.bank.bank)+' '+h(T.bank.branch)+'<br><b>'+h(T.bank.acct)+'</b>　戶名：'+h(T.bank.name)+'<br>匯款後請填寫以下資料。</div>':'<div class="notice" style="margin-top:8px">匯款帳號尚未公布（測試階段，請勿匯款）。</div>')
     +pf('payer','匯款人姓名*')+pf('amount','匯款金額')+pf('date','匯款日期*')+pf('last5','匯款帳號末5碼*')+pf('memo','備註')+'</div>'
     +c.items.filter(function(i){return i.offline}).map(function(i){return '<div class="notice" style="margin-top:8px">'+h(i.name)+'：'+h(i.desc)+(c.contact?'電話 '+h(c.contact):'')+'</div>'}).join('');
   }else{
@@ -99,7 +99,7 @@ function check(its){
   if(S.step>0&&S.step<=its.length){var it=its[S.step-1];
     for(var r of S.items[it.id]){var any=Object.keys(r).some(function(k){return r[k]});if(!any)continue;
       for(var f of it.fields)if(!f.opt&&!r[f.k])return '請填寫完整：'+f.label}}
-  if(S.step===its.length+1&&total()>0&&(!S.pay.payer||!S.pay.date||!S.pay.last5))return '請填寫匯款人、日期與帳號末5碼';
+  if(T.bank&&S.step===its.length+1&&total()>0&&(!S.pay.payer||!S.pay.date||!S.pay.last5))return '請填寫匯款人、日期與帳號末5碼';
   if(S.step===its.length+2&&total()===0&&!its.some(function(i){return S.items[i.id].some(function(r){return Object.keys(r).length})}))return '尚未選擇任何項目';
 }
 function summary(){
@@ -110,7 +110,16 @@ function summary(){
 }
 function done(){
   if(!T.api){app.innerHTML='<div class="card"><h2>預覽完成</h2><p>這是預覽版，資料沒有送出。</p></div>';return}
+  var btn=document.getElementById('next');btn.disabled=true;btn.textContent='送出中…';
+  if(!S.token)S.token='t'+Date.now()+Math.random().toString(36).slice(2,8);
+  var d={cid:S.c.id,basic:S.basic,donation:S.donation,pay:S.pay,token:S.token,items:online(S.c).map(function(it){return{id:it.id,recs:S.items[it.id].filter(filled)}})};
+  fetch(T.api,{method:'POST',body:JSON.stringify({fn:'submit',d:d}),credentials:'omit'}).then(function(r){return r.json()}).then(function(j){
+    if(j.ok){app.innerHTML='<div class="card"><h2>🙏 報名完成</h2><p>感謝您的報名。'+(T.bank?'我們收到匯款後會確認。':'')+'</p><p class="muted">請截圖保存此頁。</p><p><button id="again">回首頁</button></p></div>';document.getElementById('again').onclick=home}
+    else{alert(j.msg||'送出失敗');btn.disabled=false;btn.textContent='送出報名'}
+  }).catch(function(){alert('網路異常，請稍後再試（資料不會重複送出）');btn.disabled=false;btn.textContent='送出報名'});
 }
-home();
+if(T.api){app.innerHTML='<div class="muted" style="text-align:center">載入中…</div>';
+  fetch(T.api+'?api=config',{credentials:'omit'}).then(function(r){return r.json()}).then(function(j){if(j.ok){T.ceremonies=j.ceremonies;T.bank=j.bank}home()}).catch(function(){app.innerHTML='<div class="notice">系統暫時無法連線，請稍後再試。</div>'});
+}else home();
 })();
 </script></body></html>

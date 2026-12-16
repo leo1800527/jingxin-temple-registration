@@ -2,7 +2,7 @@
 // 空字串 / null 的欄位不會顯示。2027 年資料確認後再填。
 window.TEMPLE = {
   name: '境心殿無極道院',
-  api: '', // 後端網址（尚未建立）。空白＝預覽模式，不會送出任何資料
+  api: 'https://script.google.com/macros/s/AKfycbyAp1KnV2z6rtmhQRo0AN8DVGPPyE1CeswboYHRSLDD2uyl7mBGYbkE-da86bTBDedq/exec', // 空白＝預覽模式
   ceremonies: [
     {
       id: 'pudu', name: '中元普渡法會', icon: '🏮', year: '2027',
