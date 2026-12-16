@@ -35,6 +35,27 @@ input:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--gold);o
 a{color:var(--red)}
 body,nav{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' fill='none' stroke='%23A68A53' stroke-opacity='.22'%3E%3Ccircle cx='0' cy='0' r='40'/%3E%3Ccircle cx='80' cy='0' r='40'/%3E%3Ccircle cx='0' cy='80' r='40'/%3E%3Ccircle cx='80' cy='80' r='40'/%3E%3Ccircle cx='40' cy='40' r='40'/%3E%3C/svg%3E");background-attachment:fixed}
 header{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='80' fill='none' stroke='%23E7C77A' stroke-opacity='.2' stroke-width='1.5'%3E%3Cpath d='M20 34c-10 0-10-12 0-12 2-8 16-8 18 0 4-8 20-5 18 3 10-2 12 9 2 9zM64 74c-10 0-10-12 0-12 2-8 16-8 18 0 4-8 20-5 18 3 10-2 12 9 2 9z'/%3E%3C/svg%3E")}
+.hero{text-align:center;margin:22px 0 8px;padding:34px 20px 30px;border-radius:20px;background:linear-gradient(160deg,#fffaf0,#f6e9c8);border:1px solid var(--line);box-shadow:0 8px 28px rgba(139,41,41,.08);position:relative}
+.hero .seal{width:64px;height:64px;margin:0 auto 14px;border-radius:12px;background:var(--red);color:#f6e3a8;font:700 38px/64px 'LXGW WenKai TC',serif;transform:rotate(-4deg);box-shadow:0 4px 10px rgba(139,41,41,.3)}
+.hero h2{font-size:clamp(28px,7.5vw,38px);color:var(--red);letter-spacing:.14em;text-indent:.14em;margin-bottom:10px}
+.hero p{color:var(--mute);margin-bottom:20px}
+.btn.gold{background:var(--gold);border-color:var(--gold)}
+.sec{font-size:26px;color:var(--red);margin:34px 0 4px;display:flex;align-items:center;gap:10px}
+.sec:after{content:"";flex:1;height:2px;background:linear-gradient(90deg,var(--gold),transparent)}
+.cgrid{display:grid;gap:16px;margin-top:12px}
+.cc{position:relative;background:var(--card);border:1px solid var(--line);border-left:8px solid var(--gold);border-radius:16px;padding:22px 20px 20px;box-shadow:0 6px 22px rgba(41,39,36,.06)}
+.cc.open{border-left-color:var(--red)}.cc.closed{border-left-color:#b9b2a5;background:#f4f1ea}.cc.closed h3,.cc.closed .ico{filter:grayscale(.8);opacity:.75}
+.cc .ico{font-size:42px;line-height:1;margin-bottom:6px}.cc h3{font-size:27px;color:var(--red);letter-spacing:.06em}
+.cc .badge{position:absolute;right:14px;top:14px;font-size:14px;padding:2px 12px;border-radius:20px;background:#f3ecdc;color:var(--mute);font-weight:700}
+.cc.open .badge{background:var(--red);color:#fff}
+.cc .tag{display:inline-block;background:#f6e3a8;color:var(--red);font-weight:700;border-radius:6px;padding:0 10px;font-size:15px;margin:6px 6px 0 0}
+.closedtx{color:var(--mute);margin-top:12px;font-size:16px}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px;text-align:center;font-size:15px}
+.flow div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 4px}
+.flow b{display:block;width:30px;height:30px;margin:0 auto 4px;border-radius:50%;background:var(--red);color:#fff;line-height:30px;font-family:'LXGW WenKai TC',serif}
+.contact{margin-top:34px;background:var(--red);color:#fdf6e6;border-radius:18px;padding:24px 20px;text-align:center}
+.contact h3{font-size:25px;margin-bottom:10px;letter-spacing:.1em}
+.ctb{display:block;margin:8px 0;padding:10px;border:1px solid rgba(246,227,168,.5);border-radius:12px;color:#fdf6e6;text-decoration:none}
 [hidden]{display:none!important}
 .pk{display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:center;border:1.5px solid #cdbf9f;border-radius:12px;padding:12px;margin:8px 0;background:#fff;cursor:pointer;font-weight:400}.pk input{width:26px;min-height:26px;accent-color:var(--red)}.pk:has(input:checked){border-color:var(--red);background:#fbf1ee}.pk.off{opacity:.5;cursor:not-allowed}.pk .price{text-align:right;font-size:20px}select{width:100%;min-height:54px;font:inherit;font-size:19px;padding:8px 14px;border:1.5px solid #cdbf9f;border-radius:10px;background:#fff;color:var(--ink)}
 </style></head><body>
@@ -50,21 +71,22 @@ var T=window.TEMPLE,app=document.getElementById('app'),S={};
 function h(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function money(n){return '$'+Number(n).toLocaleString()}
 function home(){
-  var x='<div class="muted" style="text-align:center">請選擇要報名的法會</div>';
-  T.ceremonies.forEach(function(c){
-    if(c.open===false){x+='<div class="card cer"><span class="big">🔒</span><h2>'+(c.icon||'🏮')+' '+h(c.name)+'</h2><div>🔒 本年度報名已截止</div><div class="muted">目前暫停開放報名。感謝您的支持。</div></div>';return}
-    x+='<div class="card cer"><span class="big">'+(c.icon||'🏮')+'</span><h2>'+(c.icon||'🏮')+' '+h(c.name)+'</h2><div class="muted">'+h(c.sub)+'</div><p>'
-    +(c.date?'<span class="tag">📅 '+h(c.date)+'</span>':'')+(c.period?'<span class="tag">📝 報名 '+h(c.period)+'</span>':'')+'</p>'
-    +'<p style="margin-top:10px"><button data-go="'+c.id+'">🙏 我要報名</button></p></div>';
-  });
-  T.comingSoon.forEach(function(c){
-    x+='<div class="card cer"><span class="big">'+(c.icon||'🏮')+'</span><h2>'+(c.icon||'🏮')+' '+h(c.name)+'</h2>'+(c.url?'<p><a class="btn" href="'+h(c.url)+'">前往報名</a></p>':'<div class="muted">敬請期待</div>')+'</div>';
-  });
-  var H=T.home||{};
-  [['廟宇沿革','📜'],['主祀神明','🙏'],['廟宇特色','🏯'],['最新消息','📣']].forEach(function(k){if(H[k[0]])x+='<div class="card"><h2>'+k[1]+' '+k[0]+'</h2><div style="white-space:pre-line">'+h(H[k[0]])+'</div></div>'});
-  var ct='';if(H['電話'])ct+='<p>📞 <a href="tel:'+h(H['電話'])+'">'+h(H['電話'])+'</a></p>';if(H['地址'])ct+='<p>📍 '+h(H['地址'])+(/^https:/.test(H['地圖連結']||'')?' <a href="'+h(H['地圖連結'])+'">Google 地圖</a>':'')+'</p>';
-  if(/^https:/.test(H['臉書']||''))ct+='<p>👍 <a href="'+h(H['臉書'])+'">Facebook</a></p>';if(/^https:/.test(H['LINE']||''))ct+='<p>💬 <a href="'+h(H['LINE'])+'">LINE</a></p>';
-  if(ct)x+='<div class="card"><h2>📞 聯絡我們</h2>'+ct+'</div>';
+  var seen={},x='<section class="hero"><div class="seal">敬</div><h2>誠心祈福　安心報名</h2><p>境心殿各項法會，現在都可以在這裡線上報名。<br>填寫一次基本資料，往後年年更方便。</p><a class="btn gold" href="#cers">🏮 查看法會</a></section>';
+  x+='<h3 class="sec" id="cers">🏮 法會報名</h3><div class="cgrid">';
+  T.ceremonies.forEach(function(c){seen[c.name]=1;var op=c.open!==false,ic=c.icon||'🏮';
+    x+='<div class="cc '+(op?'open':'closed')+'"><span class="badge">'+(op?'開放報名中':'🔒 已截止')+'</span><div class="ico">'+ic+'</div><h3>'+h(c.name)+'</h3><div class="muted">'+h(c.sub)+'</div>'
+    +((c.date||c.period)?'<p>'+(c.date?'<span class="tag">📅 法會 '+h(c.date)+'</span>':'')+(c.period?'<span class="tag">📝 報名 '+h(c.period)+'</span>':'')+'</p>':'')
+    +(op?'<p style="margin-top:14px"><button data-go="'+c.id+'">🙏 我要報名</button></p>':'<p class="closedtx">本年度報名已截止，感謝您的支持。</p>')+'</div>'});
+  T.comingSoon.forEach(function(c){if(seen[c.name])return;var ic=c.icon||'🏮';
+    x+='<div class="cc soon"><span class="badge">'+(c.url?'前往報名':'敬請期待')+'</span><div class="ico">'+ic+'</div><h3>'+h(c.name)+'</h3>'+(c.url?'<p style="margin-top:14px"><a class="btn" href="'+h(c.url)+'">前往報名</a></p>':'<div class="muted">開放時間公布後即可報名</div>')+'</div>'});
+  x+='</div>';
+  x+='<h3 class="sec">📖 報名流程</h3><div class="flow"><div><b>1</b>選擇法會</div><div><b>2</b>填寫資料</div><div><b>3</b>匯款確認</div><div><b>4</b>等候通知</div></div>';
+  var H=T.home||{},blk=[['廟宇沿革','📜'],['主祀神明','🙏'],['廟宇特色','🏯'],['最新消息','📣']].filter(function(k){return H[k[0]]});
+  if(blk.length){x+='<h3 class="sec">🏯 關於境心殿</h3>';blk.forEach(function(k){x+='<div class="card"><h2>'+k[1]+' '+k[0]+'</h2><div style="white-space:pre-line">'+h(H[k[0]])+'</div></div>'})}
+  var ct='';if(H['電話'])ct+='<a class="ctb" href="tel:'+h(H['電話'])+'">📞 '+h(H['電話'])+'</a>';
+  if(/^https:/.test(H['臉書']||''))ct+='<a class="ctb" href="'+h(H['臉書'])+'">👍 Facebook</a>';if(/^https:/.test(H['LINE']||''))ct+='<a class="ctb" href="'+h(H['LINE'])+'">💬 LINE 社群</a>';
+  if(H['地址'])ct+='<div class="ctb" style="cursor:default">📍 '+h(H['地址'])+(/^https:/.test(H['地圖連結']||'')?' <a href="'+h(H['地圖連結'])+'" style="color:#f6e3a8">地圖</a>':'')+'</div>';
+  if(ct)x+='<footer class="contact"><h3>📞 聯絡我們</h3>'+ct+'</footer>';
   app.innerHTML=x;
   app.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){start(b.dataset.go)}});
 }
